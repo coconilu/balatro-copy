@@ -17,6 +17,8 @@ var deck_label: Label
 var selected_label: Label
 var preview_label: Label
 var last_score_label: Label
+var chips_value_label: Label
+var mult_value_label: Label
 var progress_bar: ProgressBar
 var status_label: Label
 var joker_container: HBoxContainer
@@ -52,6 +54,11 @@ func _ready() -> void:
 	_start_new_run()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_instance_valid(hand_container):
+		call_deferred("_refresh_ui")
+
+
 func _build_ui() -> void:
 	var background := ColorRect.new()
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -68,22 +75,29 @@ func _build_ui() -> void:
 
 	var root := HBoxContainer.new()
 	root.add_theme_constant_override("separation", 18)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(root)
 
-	var score_panel := _make_panel(Vector2(280, 0), Color(0.12, 0.18, 0.15))
+	var score_panel := _make_panel(Vector2(300, 0), Color(0.10, 0.15, 0.13))
+	score_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(score_panel)
 
 	var score_body := VBoxContainer.new()
 	score_body.add_theme_constant_override("separation", 12)
+	score_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	score_panel.add_child(score_body)
 	_build_score_panel(score_body)
 
 	var table_panel := _make_panel(Vector2(0, 0), Color(0.10, 0.15, 0.13))
 	table_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(table_panel)
 
 	var table_root := VBoxContainer.new()
 	table_root.add_theme_constant_override("separation", 16)
+	table_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table_panel.add_child(table_root)
 
 	var title := Label.new()
@@ -109,6 +123,7 @@ func _build_ui() -> void:
 	hand_container.add_theme_constant_override("separation", 8)
 	hand_container.custom_minimum_size = Vector2(0, 188)
 	hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hand_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table_root.add_child(hand_container)
 
 	action_container = HBoxContainer.new()
@@ -125,24 +140,68 @@ func _build_ui() -> void:
 
 
 func _build_score_panel(parent: VBoxContainer) -> void:
-	var title := Label.new()
-	title.text = "Score Board"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
-	parent.add_child(title)
+	var blind_title := Label.new()
+	blind_title.text = "大盲注"
+	blind_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blind_title.add_theme_font_size_override("font_size", 34)
+	blind_title.add_theme_color_override("font_color", Color.WHITE)
+	blind_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
+	blind_title.add_theme_constant_override("shadow_offset_x", 3)
+	blind_title.add_theme_constant_override("shadow_offset_y", 3)
+	blind_title.add_theme_stylebox_override("normal", _label_card_style(Color(0.86, 0.48, 0.03), Color(0.34, 0.20, 0.04)))
+	parent.add_child(blind_title)
 
-	round_label = _make_stat_label("Round 1")
-	target_label = _make_stat_label("Target 0")
-	score_label = _make_stat_label("Score 0")
-	hand_label = _make_stat_label("Hands 0")
-	discard_label = _make_stat_label("Discards 0")
-	money_label = _make_stat_label("$0")
-	deck_label = _make_stat_label("Deck 0")
+	target_label = _make_value_label("300", 42, Color(1.0, 0.20, 0.18))
+	var target_tile := _make_titled_value_tile("至少得分", target_label, Color(0.06, 0.11, 0.12), Color(0.18, 0.28, 0.30), Vector2(0, 112))
+	parent.add_child(target_tile)
+
+	score_label = _make_value_label("0", 44, Color(0.95, 0.98, 0.95))
+	var score_tile := _make_titled_value_tile("回合分数", score_label, Color(0.09, 0.16, 0.17), Color(0.18, 0.28, 0.30), Vector2(0, 90))
+	parent.add_child(score_tile)
+
+	var calc_panel := _make_panel(Vector2(0, 120), Color(0.06, 0.11, 0.12))
+	parent.add_child(calc_panel)
+
+	var calc_body := VBoxContainer.new()
+	calc_body.add_theme_constant_override("separation", 8)
+	calc_panel.add_child(calc_body)
+
+	var calc_title := _make_section_label("本手预估")
+	calc_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	calc_body.add_child(calc_title)
+
+	var calc_row := HBoxContainer.new()
+	calc_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	calc_row.add_theme_constant_override("separation", 10)
+	calc_body.add_child(calc_row)
+
+	chips_value_label = _make_value_label("0", 40, Color(0.22, 0.64, 1.0))
+	mult_value_label = _make_value_label("0", 40, Color(1.0, 0.25, 0.22))
+	calc_row.add_child(_make_titled_value_tile("筹码", chips_value_label, Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78), Vector2(108, 70)))
+	calc_row.add_child(_make_operator_label("x"))
+	calc_row.add_child(_make_titled_value_tile("倍率", mult_value_label, Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10), Vector2(108, 70)))
+
+	var action_grid := GridContainer.new()
+	action_grid.columns = 2
+	action_grid.add_theme_constant_override("h_separation", 10)
+	action_grid.add_theme_constant_override("v_separation", 10)
+	parent.add_child(action_grid)
+
+	hand_label = _make_value_label("4", 34, Color(0.22, 0.64, 1.0))
+	discard_label = _make_value_label("3", 34, Color(1.0, 0.25, 0.22))
+	round_label = _make_value_label("1/8", 28, Color(1.0, 0.62, 0.02))
+	deck_label = _make_value_label("52", 28, Color(0.94, 0.92, 0.74))
+	action_grid.add_child(_make_titled_value_tile("出牌", hand_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
+	action_grid.add_child(_make_titled_value_tile("弃牌", discard_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
+	action_grid.add_child(_make_titled_value_tile("底注", round_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
+	action_grid.add_child(_make_titled_value_tile("牌堆", deck_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
+
+	money_label = _make_value_label("$0", 40, Color(1.0, 0.64, 0.04))
+	parent.add_child(_make_titled_value_tile("金钱", money_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 78)))
+
 	selected_label = _make_stat_label("Selected 0/5")
-
-	for label in [round_label, target_label, score_label, hand_label, discard_label, money_label, deck_label, selected_label]:
-		parent.add_child(label)
+	selected_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(selected_label)
 
 	progress_bar = ProgressBar.new()
 	progress_bar.min_value = 0
@@ -150,6 +209,8 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	progress_bar.value = 0
 	progress_bar.show_percentage = false
 	progress_bar.custom_minimum_size = Vector2(0, 20)
+	progress_bar.add_theme_stylebox_override("background", _flat_style(Color(0.06, 0.10, 0.09), Color(0.13, 0.21, 0.18), 8))
+	progress_bar.add_theme_stylebox_override("fill", _flat_style(Color(0.93, 0.18, 0.16), Color(0.93, 0.18, 0.16), 8))
 	parent.add_child(progress_bar)
 
 	var preview_title := _make_section_label("Selected Hand")
@@ -209,9 +270,51 @@ func _make_section_label(text: String) -> Label:
 	return label
 
 
+func _make_value_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	label.add_theme_constant_override("shadow_offset_x", 3)
+	label.add_theme_constant_override("shadow_offset_y", 3)
+	return label
+
+
+func _make_titled_value_tile(title: String, value_label: Label, bg_color: Color, border_color: Color, min_size: Vector2) -> PanelContainer:
+	var panel := _make_panel(min_size, bg_color)
+	var body := VBoxContainer.new()
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 2)
+	panel.add_child(body)
+
+	var title_label := Label.new()
+	title_label.text = title
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 17)
+	title_label.add_theme_color_override("font_color", Color(0.94, 0.95, 0.90))
+	title_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
+	title_label.add_theme_constant_override("shadow_offset_x", 2)
+	title_label.add_theme_constant_override("shadow_offset_y", 2)
+	body.add_child(title_label)
+
+	body.add_child(value_label)
+	panel.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
+	return panel
+
+
+func _make_operator_label(text: String) -> Label:
+	var label := _make_value_label(text, 34, Color(1.0, 0.25, 0.22))
+	label.custom_minimum_size = Vector2(24, 70)
+	return label
+
+
 func _make_panel(min_size: Vector2, color: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = min_size
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
 	style.border_color = Color(0.24, 0.34, 0.27)
@@ -223,6 +326,22 @@ func _make_panel(min_size: Vector2, color: Color) -> PanelContainer:
 	style.content_margin_bottom = 16
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
+
+
+func _flat_style(bg_color: Color, border_color: Color, radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg_color
+	style.border_color = border_color
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.25)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(2, 3)
+	return style
 
 
 func _set_status(text: String) -> void:
@@ -264,13 +383,13 @@ func _draw_to_hand_size() -> void:
 
 
 func _refresh_ui() -> void:
-	round_label.text = "Round %d" % round_number
-	target_label.text = "Target %d" % target_score
-	score_label.text = "Score %d" % current_score
-	hand_label.text = "Hands %d" % hands_left
-	discard_label.text = "Discards %d" % discards_left
+	round_label.text = "%d/%d" % [round_number, max_rounds]
+	target_label.text = str(target_score)
+	score_label.text = str(current_score)
+	hand_label.text = str(hands_left)
+	discard_label.text = str(discards_left)
 	money_label.text = "$%d" % money
-	deck_label.text = "Deck %d" % deck.remaining()
+	deck_label.text = str(deck.remaining())
 	selected_label.text = "Selected %d/%d" % [selected_indices.size(), MAX_PLAYED_CARDS]
 	progress_bar.max_value = max(target_score, 1)
 	progress_bar.value = clamp(current_score, 0, target_score)
@@ -286,14 +405,15 @@ func _refresh_ui() -> void:
 
 func _render_hand() -> void:
 	_clear_children(hand_container)
+	var card_size := _responsive_card_size()
 	for index in range(hand.size()):
 		var card_data = hand[index]
 		var card := Button.new()
 		card.text = _card_face_text(card_data)
 		card.toggle_mode = true
 		card.button_pressed = selected_indices.has(index)
-		card.custom_minimum_size = Vector2(94, 138)
-		card.add_theme_font_size_override("font_size", 24)
+		card.custom_minimum_size = card_size
+		card.add_theme_font_size_override("font_size", int(clamp(card_size.x * 0.26, 16.0, 26.0)))
 		card.add_theme_stylebox_override("normal", _card_style(card_data, selected_indices.has(index), false))
 		card.add_theme_stylebox_override("hover", _card_style(card_data, selected_indices.has(index), true))
 		card.add_theme_stylebox_override("pressed", _card_style(card_data, true, false))
@@ -493,10 +613,14 @@ func _format_number(value: float) -> String:
 func _update_preview() -> void:
 	if selected_indices.is_empty():
 		preview_label.text = "Select up to 5 cards to preview the hand."
+		chips_value_label.text = "0"
+		mult_value_label.text = "0"
 		return
 
 	var selected := _selected_cards()
 	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers)
+	chips_value_label.text = str(result["chips"])
+	mult_value_label.text = _format_number(float(result["mult"]))
 	preview_label.text = "%s\nChips %d | Mult %s | Score %d" % [
 		result["hand_name"],
 		result["chips"],
@@ -522,6 +646,14 @@ func _card_face_text(card_data) -> String:
 	var rank := CardData.rank_name(card_data.rank)
 	var suit := _suit_symbol(card_data.suit)
 	return "%s %s\n\n%s\n\n%s %s" % [rank, suit, suit, suit, rank]
+
+
+func _responsive_card_size() -> Vector2:
+	var available_width: float = max(hand_container.size.x, 760.0)
+	var gap_total: float = max(HAND_SIZE - 1, 0) * 8.0
+	var width: float = floor((available_width - gap_total) / HAND_SIZE)
+	width = clamp(width, 74.0, 112.0)
+	return Vector2(width, width * 1.46)
 
 
 func _suit_symbol(suit: int) -> String:

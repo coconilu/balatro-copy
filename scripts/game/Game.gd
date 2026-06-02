@@ -22,9 +22,12 @@ var mult_value_label: Label
 var hand_type_label: Label
 var progress_bar: ProgressBar
 var status_label: Label
+var shop_status_label: Label
 var joker_container: HBoxContainer
 var hand_container: HBoxContainer
 var action_container: HBoxContainer
+var play_view: VBoxContainer
+var shop_view: VBoxContainer
 var shop_panel: VBoxContainer
 
 var play_button: Button
@@ -80,7 +83,7 @@ func _build_ui() -> void:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(root)
 
-	var score_panel := _make_panel(Vector2(340, 0), Color(0.10, 0.15, 0.13))
+	var score_panel := _make_panel(Vector2(300, 0), Color(0.10, 0.15, 0.13))
 	score_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(score_panel)
 
@@ -101,23 +104,29 @@ func _build_ui() -> void:
 	table_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table_panel.add_child(table_root)
 
+	play_view = VBoxContainer.new()
+	play_view.add_theme_constant_override("separation", 16)
+	play_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table_root.add_child(play_view)
+
 	var title := Label.new()
-	title.text = "Balatro Study Prototype"
+	title.text = "小丑牌学习原型"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.94, 0.88, 0.72))
-	table_root.add_child(title)
+	play_view.add_child(title)
 
 	joker_container = HBoxContainer.new()
 	joker_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	joker_container.add_theme_constant_override("separation", 8)
-	table_root.add_child(joker_container)
+	play_view.add_child(joker_container)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
-	table_root.add_child(status_label)
+	play_view.add_child(status_label)
 
 	hand_container = HBoxContainer.new()
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -125,17 +134,39 @@ func _build_ui() -> void:
 	hand_container.custom_minimum_size = Vector2(0, 156)
 	hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hand_container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	table_root.add_child(hand_container)
+	play_view.add_child(hand_container)
 
 	action_container = HBoxContainer.new()
 	action_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_container.add_theme_constant_override("separation", 10)
-	table_root.add_child(action_container)
+	play_view.add_child(action_container)
+
+	shop_view = VBoxContainer.new()
+	shop_view.visible = false
+	shop_view.add_theme_constant_override("separation", 18)
+	shop_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table_root.add_child(shop_view)
+
+	var shop_title := Label.new()
+	shop_title.text = "商店"
+	shop_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_title.add_theme_font_size_override("font_size", 34)
+	shop_title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+	shop_view.add_child(shop_title)
+
+	shop_status_label = Label.new()
+	shop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_status_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+	shop_view.add_child(shop_status_label)
 
 	shop_panel = VBoxContainer.new()
 	shop_panel.visible = false
 	shop_panel.add_theme_constant_override("separation", 10)
-	table_root.add_child(shop_panel)
+	shop_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop_view.add_child(shop_panel)
 
 	_create_action_buttons()
 
@@ -236,22 +267,22 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 
 func _create_action_buttons() -> void:
 	play_button = Button.new()
-	play_button.text = "Play Hand"
+	play_button.text = "出牌"
 	play_button.pressed.connect(_on_play_pressed)
 	action_container.add_child(play_button)
 
 	discard_button = Button.new()
-	discard_button.text = "Discard"
+	discard_button.text = "弃牌"
 	discard_button.pressed.connect(_on_discard_pressed)
 	action_container.add_child(discard_button)
 
 	next_round_button = Button.new()
-	next_round_button.text = "Next Round"
+	next_round_button.text = "进入下一关"
 	next_round_button.pressed.connect(_advance_to_next_round)
-	action_container.add_child(next_round_button)
+	shop_view.add_child(next_round_button)
 
 	new_run_button = Button.new()
-	new_run_button.text = "New Run"
+	new_run_button.text = "重新开始"
 	new_run_button.pressed.connect(_start_new_run)
 	action_container.add_child(new_run_button)
 
@@ -348,6 +379,8 @@ func _flat_style(bg_color: Color, border_color: Color, radius: int) -> StyleBoxF
 
 func _set_status(text: String) -> void:
 	status_label.text = text
+	if is_instance_valid(shop_status_label):
+		shop_status_label.text = text
 
 
 func _start_new_run() -> void:
@@ -374,7 +407,7 @@ func _start_round() -> void:
 	hand.clear()
 	selected_indices.clear()
 	_draw_to_hand_size()
-	_set_status("Round %d: score at least %d before hands run out." % [round_number, target_score])
+	_set_status("第 %d 关：在出牌次数用完前至少得到 %d 分。" % [round_number, target_score])
 	_refresh_ui()
 
 
@@ -400,6 +433,8 @@ func _refresh_ui() -> void:
 	play_button.disabled = not in_round or selected_indices.is_empty()
 	discard_button.disabled = not in_round or selected_indices.is_empty() or discards_left <= 0
 	next_round_button.visible = round_won
+	play_view.visible = not round_won
+	shop_view.visible = round_won
 	_render_hand()
 	_render_jokers()
 	_render_shop()
@@ -428,6 +463,10 @@ func _render_hand() -> void:
 			card.add_theme_color_override("font_color", Color(0.04, 0.06, 0.08))
 		if selected_indices.has(index):
 			card.position.y = -14
+			card.scale = Vector2(1.03, 1.03)
+		card.pivot_offset = card_size * 0.5
+		card.mouse_entered.connect(_on_card_hovered.bind(card, index, true))
+		card.mouse_exited.connect(_on_card_hovered.bind(card, index, false))
 		card.pressed.connect(_on_card_pressed.bind(index))
 		hand_container.add_child(card)
 
@@ -436,7 +475,7 @@ func _render_jokers() -> void:
 	_clear_children(joker_container)
 	if owned_jokers.is_empty():
 		var empty := Label.new()
-		empty.text = "No jokers"
+		empty.text = "暂无小丑牌"
 		joker_container.add_child(empty)
 		return
 
@@ -459,7 +498,7 @@ func _render_shop() -> void:
 		return
 
 	var title := Label.new()
-	title.text = "Shop - Joker slots %d/%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS]
+	title.text = "小丑牌槽位 %d/%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
@@ -473,7 +512,7 @@ func _render_shop() -> void:
 		shop_panel.add_child(row)
 
 		var buy := Button.new()
-		buy.text = "Buy $%d" % joker.price
+		buy.text = "购买 $%d" % joker.price
 		buy.disabled = money < joker.price or owned_jokers.size() >= JokerManagerScript.MAX_JOKERS
 		buy.pressed.connect(_on_buy_joker_pressed.bind(index))
 		row.add_child(buy)
@@ -494,8 +533,28 @@ func _on_card_pressed(index: int) -> void:
 	elif selected_indices.size() < MAX_PLAYED_CARDS:
 		selected_indices.append(index)
 	else:
-		_set_status("You can select at most 5 cards.")
+		_set_status("最多只能选择 5 张牌。")
 	_refresh_ui()
+
+
+func _on_card_hovered(card: Button, index: int, hovered: bool) -> void:
+	if not is_instance_valid(card):
+		return
+	var selected := selected_indices.has(index)
+	var target_y := -14.0 if selected else 0.0
+	var target_scale := Vector2(1.03, 1.03) if selected else Vector2.ONE
+	card.z_index = 0
+	if hovered:
+		target_y = -24.0 if selected else -10.0
+		target_scale = Vector2(1.07, 1.07)
+		card.z_index = 10
+
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.set_trans(Tween.TRANS_BACK)
+	tween.set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", target_y, 0.12)
+	tween.tween_property(card, "scale", target_scale, 0.12)
 
 
 func _on_play_pressed() -> void:
@@ -508,8 +567,8 @@ func _on_play_pressed() -> void:
 	hands_left -= 1
 	_remove_selected_cards()
 	_draw_to_hand_size()
-	var message := "%s: (%d base + %d cards) x %s = %d" % [
-		score_result["hand_name"],
+	var message := "%s：（%d 基础 + %d 牌面）x %s = %d" % [
+		_hand_name_cn(score_result["hand_name"]),
 		score_result["base_chips"],
 		score_result["card_chips"],
 		_format_number(float(score_result["mult"])),
@@ -531,7 +590,7 @@ func _on_discard_pressed() -> void:
 	_remove_selected_cards()
 	discards_left -= 1
 	_draw_to_hand_size()
-	_set_status("Discarded selected cards.")
+	_set_status("已弃掉选中的牌。")
 	_refresh_ui()
 
 
@@ -567,15 +626,15 @@ func _end_round(won: bool) -> void:
 		shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
 		if round_number >= max_rounds:
 			round_won = false
-			_set_status("Run complete. You cleared all %d rounds with $%d." % [max_rounds, money])
+			_set_status("通关完成！你完成了全部 %d 关，剩余金币 $%d。" % [max_rounds, money])
 		else:
-			var message := "Round cleared. Earned $%d. Buy a joker or continue." % reward
+			var message := "过关！获得 $%d。进入商店购买小丑牌，或直接下一关。" % reward
 			if not growth_messages.is_empty():
 				message += " " + ", ".join(growth_messages)
 			_set_status(message)
 	else:
 		round_won = false
-		_set_status("Run failed. Start a new run to try again.")
+		_set_status("本轮失败。点击重新开始再试一次。")
 
 
 func _advance_to_next_round() -> void:
@@ -593,18 +652,18 @@ func _on_buy_joker_pressed(index: int) -> void:
 	if index < 0 or index >= shop_offers.size():
 		return
 	if owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
-		_set_status("Joker slots are full.")
+		_set_status("小丑牌槽位已满。")
 		return
 
 	var joker = shop_offers[index]
 	if money < joker.price:
-		_set_status("Not enough money for %s." % joker.title)
+		_set_status("金币不足，无法购买 %s。" % joker.title)
 		return
 
 	money -= joker.price
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
-	_set_status("Bought %s." % joker.title)
+	_set_status("已购买 %s。" % joker.title)
 	_refresh_ui()
 
 
@@ -642,7 +701,7 @@ func _hand_name_cn(hand_name: String) -> String:
 
 func _update_preview() -> void:
 	if selected_indices.is_empty():
-		preview_label.text = "Select up to 5 cards to preview the hand."
+		preview_label.text = "选择最多 5 张牌来预览牌型。"
 		chips_value_label.text = "0"
 		mult_value_label.text = "0"
 		hand_type_label.text = "未选择"

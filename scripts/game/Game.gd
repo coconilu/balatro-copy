@@ -17,6 +17,7 @@ var shop_panel: VBoxContainer
 
 var play_button: Button
 var discard_button: Button
+var next_round_button: Button
 var new_run_button: Button
 
 var deck := Deck.new()
@@ -25,10 +26,12 @@ var selected_indices: Array[int] = []
 var current_score := 0
 var target_score := 300
 var round_number := 1
+var max_rounds := 8
 var hands_left := 4
 var discards_left := 3
 var money := 0
 var in_round := false
+var round_won := false
 
 
 func _ready() -> void:
@@ -110,6 +113,11 @@ func _create_action_buttons() -> void:
 	discard_button.pressed.connect(_on_discard_pressed)
 	action_container.add_child(discard_button)
 
+	next_round_button = Button.new()
+	next_round_button.text = "Next Round"
+	next_round_button.pressed.connect(_advance_to_next_round)
+	action_container.add_child(next_round_button)
+
 	new_run_button = Button.new()
 	new_run_button.text = "New Run"
 	new_run_button.pressed.connect(_start_new_run)
@@ -129,18 +137,24 @@ func _set_status(text: String) -> void:
 
 func _start_new_run() -> void:
 	round_number = 1
+	money = 4
+	target_score = _target_for_round(round_number)
+	_start_round()
+
+
+func _start_round() -> void:
 	current_score = 0
-	target_score = 300
+	target_score = _target_for_round(round_number)
 	hands_left = 4
 	discards_left = 3
-	money = 0
+	round_won = false
 	in_round = true
 	deck.reset_standard()
 	deck.shuffle()
 	hand.clear()
 	selected_indices.clear()
 	_draw_to_hand_size()
-	_set_status("Select up to 5 cards, then play or discard.")
+	_set_status("Round %d: score at least %d before hands run out." % [round_number, target_score])
 	_refresh_ui()
 
 
@@ -159,6 +173,7 @@ func _refresh_ui() -> void:
 	money_label.text = "$%d" % money
 	play_button.disabled = not in_round or selected_indices.is_empty()
 	discard_button.disabled = not in_round or selected_indices.is_empty() or discards_left <= 0
+	next_round_button.visible = round_won
 	_render_hand()
 	_render_jokers()
 
@@ -206,16 +221,18 @@ func _on_play_pressed() -> void:
 	if selected_indices.is_empty():
 		return
 	var played := _selected_cards()
-	var hand_result := HandEvaluator.evaluate(played)
-	var card_chips := _card_chip_total(played)
-	var total_chips := int(hand_result["chips"]) + card_chips
-	var mult := int(hand_result["mult"])
-	var score := total_chips * mult
-	current_score += score
+	var score_result := ScoreManager.calculate_hand_score(played)
+	current_score += int(score_result["score"])
 	hands_left -= 1
 	_remove_selected_cards()
 	_draw_to_hand_size()
-	_set_status("%s: (%d base + %d cards) x %d = %d" % [hand_result["name"], hand_result["chips"], card_chips, mult, score])
+	_set_status("%s: (%d base + %d cards) x %d = %d" % [
+		score_result["hand_name"],
+		score_result["base_chips"],
+		score_result["card_chips"],
+		score_result["mult"],
+		score_result["score"],
+	])
 	if current_score >= target_score:
 		_end_round(true)
 	elif hands_left <= 0:
@@ -258,9 +275,28 @@ func _remove_selected_cards() -> void:
 func _end_round(won: bool) -> void:
 	in_round = false
 	if won:
-		_set_status("Round cleared. Shop and progression arrive in the next phases.")
+		round_won = true
+		var reward := 3 + hands_left
+		money += reward
+		if round_number >= max_rounds:
+			round_won = false
+			_set_status("Run complete. You cleared all %d rounds with $%d." % [max_rounds, money])
+		else:
+			_set_status("Round cleared. Earned $%d. Continue when ready." % reward)
 	else:
+		round_won = false
 		_set_status("Run failed. Start a new run to try again.")
+
+
+func _advance_to_next_round() -> void:
+	if not round_won:
+		return
+	round_number += 1
+	_start_round()
+
+
+func _target_for_round(value: int) -> int:
+	return int(round(300.0 * pow(1.55, value - 1)))
 
 
 func _clear_children(node: Node) -> void:

@@ -121,9 +121,9 @@ func _build_ui() -> void:
 	hand_container = HBoxContainer.new()
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_container.add_theme_constant_override("separation", 8)
-	hand_container.custom_minimum_size = Vector2(0, 188)
+	hand_container.custom_minimum_size = Vector2(0, 156)
 	hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hand_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hand_container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	table_root.add_child(hand_container)
 
 	action_container = HBoxContainer.new()
@@ -413,6 +413,8 @@ func _render_hand() -> void:
 		card.toggle_mode = true
 		card.button_pressed = selected_indices.has(index)
 		card.custom_minimum_size = card_size
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		card.add_theme_font_size_override("font_size", int(clamp(card_size.x * 0.26, 16.0, 26.0)))
 		card.add_theme_stylebox_override("normal", _card_style(card_data, selected_indices.has(index), false))
 		card.add_theme_stylebox_override("hover", _card_style(card_data, selected_indices.has(index), true))
@@ -652,8 +654,8 @@ func _responsive_card_size() -> Vector2:
 	var available_width: float = max(hand_container.size.x, 760.0)
 	var gap_total: float = max(HAND_SIZE - 1, 0) * 8.0
 	var width: float = floor((available_width - gap_total) / HAND_SIZE)
-	width = clamp(width, 74.0, 112.0)
-	return Vector2(width, width * 1.46)
+	width = clamp(width, 72.0, 96.0)
+	return Vector2(width, width * 1.38)
 
 
 func _suit_symbol(suit: int) -> String:

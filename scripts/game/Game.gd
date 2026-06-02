@@ -19,6 +19,7 @@ var preview_label: Label
 var last_score_label: Label
 var chips_value_label: Label
 var mult_value_label: Label
+var hand_type_label: Label
 var progress_bar: ProgressBar
 var status_label: Label
 var joker_container: HBoxContainer
@@ -180,6 +181,9 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	calc_row.add_child(_make_titled_value_tile("筹码", chips_value_label, Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78), Vector2(108, 70)))
 	calc_row.add_child(_make_operator_label("x"))
 	calc_row.add_child(_make_titled_value_tile("倍率", mult_value_label, Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10), Vector2(108, 70)))
+
+	hand_type_label = _make_value_label("未选择", 28, Color(0.98, 0.83, 0.38))
+	parent.add_child(_make_titled_value_tile("牌组信息", hand_type_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 76)))
 
 	var action_grid := GridContainer.new()
 	action_grid.columns = 2
@@ -612,19 +616,47 @@ func _format_number(value: float) -> String:
 	return "%.2f" % value
 
 
+func _hand_name_cn(hand_name: String) -> String:
+	match hand_name:
+		"High Card":
+			return "高牌"
+		"Pair":
+			return "一对"
+		"Two Pair":
+			return "两对"
+		"Three of a Kind":
+			return "三条"
+		"Straight":
+			return "顺子"
+		"Flush":
+			return "同花"
+		"Full House":
+			return "葫芦"
+		"Four of a Kind":
+			return "四条"
+		"Straight Flush":
+			return "同花顺"
+		"No Hand":
+			return "未选择"
+		_:
+			return hand_name
+
+
 func _update_preview() -> void:
 	if selected_indices.is_empty():
 		preview_label.text = "Select up to 5 cards to preview the hand."
 		chips_value_label.text = "0"
 		mult_value_label.text = "0"
+		hand_type_label.text = "未选择"
 		return
 
 	var selected := _selected_cards()
 	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers)
 	chips_value_label.text = str(result["chips"])
 	mult_value_label.text = _format_number(float(result["mult"]))
+	hand_type_label.text = _hand_name_cn(result["hand_name"])
 	preview_label.text = "%s\nChips %d | Mult %s | Score %d" % [
-		result["hand_name"],
+		_hand_name_cn(result["hand_name"]),
 		result["chips"],
 		_format_number(float(result["mult"])),
 		result["score"],
@@ -637,7 +669,7 @@ func _update_last_score() -> void:
 		return
 
 	last_score_label.text = "%s\nChips %d | Mult %s | Score %d" % [
-		last_score_result["hand_name"],
+		_hand_name_cn(last_score_result["hand_name"]),
 		last_score_result["chips"],
 		_format_number(float(last_score_result["mult"])),
 		last_score_result["score"],

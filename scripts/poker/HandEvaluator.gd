@@ -14,7 +14,7 @@ const HAND_VALUES := {
 }
 
 
-static func evaluate(cards: Array[CardData]) -> Dictionary:
+static func evaluate(cards: Array) -> Dictionary:
 	if cards.is_empty():
 		return _result("No Hand")
 
@@ -58,8 +58,8 @@ static func evaluate(cards: Array[CardData]) -> Dictionary:
 	return _result("High Card")
 
 
-static func _is_straight(ranks: Array[int]) -> bool:
-	var unique: Array[int] = []
+static func _is_straight(ranks: Array) -> bool:
+	var unique: Array = []
 	for rank in ranks:
 		if not unique.has(rank):
 			unique.append(rank)
@@ -77,7 +77,7 @@ static func _is_straight(ranks: Array[int]) -> bool:
 
 
 static func _result(hand_name: String) -> Dictionary:
-	var values := HAND_VALUES.get(hand_name, {"chips": 0, "mult": 0})
+	var values: Dictionary = HAND_VALUES.get(hand_name, {"chips": 0, "mult": 0})
 	return {
 		"name": hand_name,
 		"chips": values["chips"],

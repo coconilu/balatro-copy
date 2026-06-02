@@ -1,5 +1,9 @@
 extends Control
 
+const DeckScript := preload("res://scripts/cards/Deck.gd")
+const ScoreManagerScript := preload("res://scripts/game/ScoreManager.gd")
+const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
+
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
 
@@ -20,8 +24,8 @@ var discard_button: Button
 var next_round_button: Button
 var new_run_button: Button
 
-var deck := Deck.new()
-var hand: Array[CardData] = []
+var deck := DeckScript.new()
+var hand: Array = []
 var selected_indices: Array[int] = []
 var current_score := 0
 var target_score := 300
@@ -32,6 +36,8 @@ var discards_left := 3
 var money := 0
 var in_round := false
 var round_won := false
+var owned_jokers: Array = []
+var shop_offers: Array = []
 
 
 func _ready() -> void:
@@ -138,6 +144,8 @@ func _set_status(text: String) -> void:
 func _start_new_run() -> void:
 	round_number = 1
 	money = 4
+	owned_jokers.clear()
+	shop_offers.clear()
 	target_score = _target_for_round(round_number)
 	_start_round()
 
@@ -149,6 +157,8 @@ func _start_round() -> void:
 	discards_left = 3
 	round_won = false
 	in_round = true
+	shop_panel.visible = false
+	shop_offers.clear()
 	deck.reset_standard()
 	deck.shuffle()
 	hand.clear()
@@ -176,12 +186,13 @@ func _refresh_ui() -> void:
 	next_round_button.visible = round_won
 	_render_hand()
 	_render_jokers()
+	_render_shop()
 
 
 func _render_hand() -> void:
 	_clear_children(hand_container)
 	for index in range(hand.size()):
-		var card_data := hand[index]
+		var card_data = hand[index]
 		var card := Button.new()
 		card.text = card_data.display_name()
 		card.toggle_mode = true
@@ -200,9 +211,50 @@ func _render_hand() -> void:
 
 func _render_jokers() -> void:
 	_clear_children(joker_container)
-	var empty := Label.new()
-	empty.text = "Jokers arrive in a later phase"
-	joker_container.add_child(empty)
+	if owned_jokers.is_empty():
+		var empty := Label.new()
+		empty.text = "No jokers"
+		joker_container.add_child(empty)
+		return
+
+	for joker in owned_jokers:
+		var item := Button.new()
+		item.text = "%s\n%s" % [joker.title, joker.description]
+		item.disabled = true
+		item.custom_minimum_size = Vector2(150, 74)
+		joker_container.add_child(item)
+
+
+func _render_shop() -> void:
+	_clear_children(shop_panel)
+	shop_panel.visible = round_won
+	if not round_won:
+		return
+
+	var title := Label.new()
+	title.text = "Shop - Joker slots %d/%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS]
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	shop_panel.add_child(title)
+
+	for index in range(shop_offers.size()):
+		var joker = shop_offers[index]
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 10)
+		shop_panel.add_child(row)
+
+		var buy := Button.new()
+		buy.text = "Buy $%d" % joker.price
+		buy.disabled = money < joker.price or owned_jokers.size() >= JokerManagerScript.MAX_JOKERS
+		buy.pressed.connect(_on_buy_joker_pressed.bind(index))
+		row.add_child(buy)
+
+		var text := Label.new()
+		text.text = "%s - %s" % [joker.title, joker.description]
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.custom_minimum_size = Vector2(520, 0)
+		row.add_child(text)
 
 
 func _on_card_pressed(index: int) -> void:
@@ -221,18 +273,21 @@ func _on_play_pressed() -> void:
 	if selected_indices.is_empty():
 		return
 	var played := _selected_cards()
-	var score_result := ScoreManager.calculate_hand_score(played)
+	var score_result := ScoreManagerScript.calculate_hand_score(played, owned_jokers)
 	current_score += int(score_result["score"])
 	hands_left -= 1
 	_remove_selected_cards()
 	_draw_to_hand_size()
-	_set_status("%s: (%d base + %d cards) x %d = %d" % [
+	var message := "%s: (%d base + %d cards) x %s = %d" % [
 		score_result["hand_name"],
 		score_result["base_chips"],
 		score_result["card_chips"],
-		score_result["mult"],
+		_format_number(float(score_result["mult"])),
 		score_result["score"],
-	])
+	]
+	if not score_result["joker_messages"].is_empty():
+		message += " | " + ", ".join(score_result["joker_messages"])
+	_set_status(message)
 	if current_score >= target_score:
 		_end_round(true)
 	elif hands_left <= 0:
@@ -250,14 +305,14 @@ func _on_discard_pressed() -> void:
 	_refresh_ui()
 
 
-func _selected_cards() -> Array[CardData]:
-	var played: Array[CardData] = []
+func _selected_cards() -> Array:
+	var played: Array = []
 	for index in selected_indices:
 		played.append(hand[index])
 	return played
 
 
-func _card_chip_total(cards: Array[CardData]) -> int:
+func _card_chip_total(cards: Array) -> int:
 	var total := 0
 	for card in cards:
 		total += card.score_value()
@@ -278,11 +333,16 @@ func _end_round(won: bool) -> void:
 		round_won = true
 		var reward := 3 + hands_left
 		money += reward
+		var growth_messages := JokerManagerScript.on_round_won(owned_jokers)
+		shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
 		if round_number >= max_rounds:
 			round_won = false
 			_set_status("Run complete. You cleared all %d rounds with $%d." % [max_rounds, money])
 		else:
-			_set_status("Round cleared. Earned $%d. Continue when ready." % reward)
+			var message := "Round cleared. Earned $%d. Buy a joker or continue." % reward
+			if not growth_messages.is_empty():
+				message += " " + ", ".join(growth_messages)
+			_set_status(message)
 	else:
 		round_won = false
 		_set_status("Run failed. Start a new run to try again.")
@@ -297,6 +357,31 @@ func _advance_to_next_round() -> void:
 
 func _target_for_round(value: int) -> int:
 	return int(round(300.0 * pow(1.55, value - 1)))
+
+
+func _on_buy_joker_pressed(index: int) -> void:
+	if index < 0 or index >= shop_offers.size():
+		return
+	if owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
+		_set_status("Joker slots are full.")
+		return
+
+	var joker = shop_offers[index]
+	if money < joker.price:
+		_set_status("Not enough money for %s." % joker.title)
+		return
+
+	money -= joker.price
+	owned_jokers.append(joker)
+	shop_offers.remove_at(index)
+	_set_status("Bought %s." % joker.title)
+	_refresh_ui()
+
+
+func _format_number(value: float) -> String:
+	if abs(value - round(value)) < 0.001:
+		return str(int(round(value)))
+	return "%.2f" % value
 
 
 func _clear_children(node: Node) -> void:

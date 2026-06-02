@@ -6,6 +6,8 @@ Godot 4.6 prototype for learning how to build a poker roguelike card game. This 
 
 Chinese design document and UI explanation: `docs/design_document_cn.md`.
 Art asset workflow: `docs/art_pipeline_cn.md`.
+Asset source shortlist: `docs/asset_sources_cn.md`.
+Asset credit ledger: `docs/asset_credits.md`.
 
 - 52-card deck with shuffle and draw.
 - 8-card hand.

@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	root.add_child(score_panel)
 
 	var score_body := VBoxContainer.new()
-	score_body.add_theme_constant_override("separation", 12)
+	score_body.add_theme_constant_override("separation", 8)
 	score_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	score_panel.add_child(score_body)
 	_build_score_panel(score_body)
@@ -144,7 +144,7 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	var blind_title := Label.new()
 	blind_title.text = "大盲注"
 	blind_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	blind_title.add_theme_font_size_override("font_size", 34)
+	blind_title.add_theme_font_size_override("font_size", 30)
 	blind_title.add_theme_color_override("font_color", Color.WHITE)
 	blind_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
 	blind_title.add_theme_constant_override("shadow_offset_x", 3)
@@ -152,19 +152,20 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	blind_title.add_theme_stylebox_override("normal", _label_card_style(Color(0.86, 0.48, 0.03), Color(0.34, 0.20, 0.04)))
 	parent.add_child(blind_title)
 
-	target_label = _make_value_label("300", 42, Color(1.0, 0.20, 0.18))
-	var target_tile := _make_titled_value_tile("至少得分", target_label, Color(0.06, 0.11, 0.12), Color(0.18, 0.28, 0.30), Vector2(0, 112))
+	blind_title.custom_minimum_size = Vector2(0, 54)
+	target_label = _make_value_label("300", 38, Color(1.0, 0.20, 0.18))
+	var target_tile := _make_titled_value_tile("至少得分", target_label, Color(0.06, 0.11, 0.12), Color(0.18, 0.28, 0.30), Vector2(0, 84))
 	parent.add_child(target_tile)
 
-	score_label = _make_value_label("0", 44, Color(0.95, 0.98, 0.95))
-	var score_tile := _make_titled_value_tile("回合分数", score_label, Color(0.09, 0.16, 0.17), Color(0.18, 0.28, 0.30), Vector2(0, 90))
+	score_label = _make_value_label("0", 40, Color(0.95, 0.98, 0.95))
+	var score_tile := _make_titled_value_tile("回合分数", score_label, Color(0.09, 0.16, 0.17), Color(0.18, 0.28, 0.30), Vector2(0, 76))
 	parent.add_child(score_tile)
 
-	var calc_panel := _make_panel(Vector2(0, 120), Color(0.06, 0.11, 0.12))
+	var calc_panel := _make_panel(Vector2(0, 100), Color(0.06, 0.11, 0.12))
 	parent.add_child(calc_panel)
 
 	var calc_body := VBoxContainer.new()
-	calc_body.add_theme_constant_override("separation", 8)
+	calc_body.add_theme_constant_override("separation", 4)
 	calc_panel.add_child(calc_body)
 
 	var calc_title := _make_section_label("本手预估")
@@ -176,35 +177,36 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	calc_row.add_theme_constant_override("separation", 10)
 	calc_body.add_child(calc_row)
 
-	chips_value_label = _make_value_label("0", 40, Color(0.22, 0.64, 1.0))
-	mult_value_label = _make_value_label("0", 40, Color(1.0, 0.25, 0.22))
-	calc_row.add_child(_make_titled_value_tile("筹码", chips_value_label, Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78), Vector2(108, 70)))
+	chips_value_label = _make_value_label("0", 34, Color(0.22, 0.64, 1.0))
+	mult_value_label = _make_value_label("0", 34, Color(1.0, 0.25, 0.22))
+	calc_row.add_child(_make_titled_value_tile("筹码", chips_value_label, Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78), Vector2(108, 60)))
 	calc_row.add_child(_make_operator_label("x"))
-	calc_row.add_child(_make_titled_value_tile("倍率", mult_value_label, Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10), Vector2(108, 70)))
+	calc_row.add_child(_make_titled_value_tile("倍率", mult_value_label, Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10), Vector2(108, 60)))
 
-	hand_type_label = _make_value_label("未选择", 28, Color(0.98, 0.83, 0.38))
-	parent.add_child(_make_titled_value_tile("牌组信息", hand_type_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 76)))
+	hand_type_label = _make_value_label("未选择", 26, Color(0.98, 0.83, 0.38))
+	parent.add_child(_make_titled_value_tile("牌组信息", hand_type_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 58)))
 
 	var action_grid := GridContainer.new()
 	action_grid.columns = 2
 	action_grid.add_theme_constant_override("h_separation", 10)
-	action_grid.add_theme_constant_override("v_separation", 10)
+	action_grid.add_theme_constant_override("v_separation", 8)
 	parent.add_child(action_grid)
 
-	hand_label = _make_value_label("4", 34, Color(0.22, 0.64, 1.0))
-	discard_label = _make_value_label("3", 34, Color(1.0, 0.25, 0.22))
-	round_label = _make_value_label("1/8", 28, Color(1.0, 0.62, 0.02))
-	deck_label = _make_value_label("52", 28, Color(0.94, 0.92, 0.74))
-	action_grid.add_child(_make_titled_value_tile("出牌", hand_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
-	action_grid.add_child(_make_titled_value_tile("弃牌", discard_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
-	action_grid.add_child(_make_titled_value_tile("底注", round_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
-	action_grid.add_child(_make_titled_value_tile("牌堆", deck_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 78)))
+	hand_label = _make_value_label("4", 30, Color(0.22, 0.64, 1.0))
+	discard_label = _make_value_label("3", 30, Color(1.0, 0.25, 0.22))
+	round_label = _make_value_label("1/8", 24, Color(1.0, 0.62, 0.02))
+	deck_label = _make_value_label("52", 24, Color(0.94, 0.92, 0.74))
+	action_grid.add_child(_make_titled_value_tile("出牌", hand_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 62)))
+	action_grid.add_child(_make_titled_value_tile("弃牌", discard_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 62)))
+	action_grid.add_child(_make_titled_value_tile("底注", round_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 62)))
+	action_grid.add_child(_make_titled_value_tile("牌堆", deck_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 62)))
 
-	money_label = _make_value_label("$0", 40, Color(1.0, 0.64, 0.04))
-	parent.add_child(_make_titled_value_tile("金钱", money_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 78)))
+	money_label = _make_value_label("$0", 34, Color(1.0, 0.64, 0.04))
+	parent.add_child(_make_titled_value_tile("金钱", money_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 58)))
 
 	selected_label = _make_stat_label("Selected 0/5")
 	selected_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	selected_label.visible = false
 	parent.add_child(selected_label)
 
 	progress_bar = ProgressBar.new()
@@ -212,27 +214,23 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	progress_bar.max_value = 100
 	progress_bar.value = 0
 	progress_bar.show_percentage = false
-	progress_bar.custom_minimum_size = Vector2(0, 20)
+	progress_bar.custom_minimum_size = Vector2(0, 14)
 	progress_bar.add_theme_stylebox_override("background", _flat_style(Color(0.06, 0.10, 0.09), Color(0.13, 0.21, 0.18), 8))
 	progress_bar.add_theme_stylebox_override("fill", _flat_style(Color(0.93, 0.18, 0.16), Color(0.93, 0.18, 0.16), 8))
 	parent.add_child(progress_bar)
-
-	var preview_title := _make_section_label("Selected Hand")
-	parent.add_child(preview_title)
 
 	preview_label = Label.new()
 	preview_label.text = "Select cards to preview."
 	preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	preview_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+	preview_label.visible = false
 	parent.add_child(preview_label)
-
-	var last_title := _make_section_label("Last Score")
-	parent.add_child(last_title)
 
 	last_score_label = Label.new()
 	last_score_label.text = "No hand played yet."
 	last_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	last_score_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+	last_score_label.visible = false
 	parent.add_child(last_score_label)
 
 
@@ -311,7 +309,7 @@ func _make_titled_value_tile(title: String, value_label: Label, bg_color: Color,
 
 func _make_operator_label(text: String) -> Label:
 	var label := _make_value_label(text, 34, Color(1.0, 0.25, 0.22))
-	label.custom_minimum_size = Vector2(24, 70)
+	label.custom_minimum_size = Vector2(24, 60)
 	return label
 
 

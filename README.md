@@ -4,6 +4,8 @@ Godot 4.6 prototype for learning how to build a poker roguelike card game. This 
 
 ## Current MVP
 
+Chinese design document and UI explanation: `docs/design_document_cn.md`.
+
 - 52-card deck with shuffle and draw.
 - 8-card hand.
 - Select up to 5 cards.

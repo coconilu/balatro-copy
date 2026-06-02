@@ -1,5 +1,8 @@
 extends Control
 
+const HAND_SIZE := 8
+const MAX_PLAYED_CARDS := 5
+
 var round_label: Label
 var score_label: Label
 var target_label: Label
@@ -12,11 +15,26 @@ var hand_container: HBoxContainer
 var action_container: HBoxContainer
 var shop_panel: VBoxContainer
 
+var play_button: Button
+var discard_button: Button
+var new_run_button: Button
+
+var deck := Deck.new()
+var hand: Array[CardData] = []
+var selected_indices: Array[int] = []
+var current_score := 0
+var target_score := 300
+var round_number := 1
+var hands_left := 4
+var discards_left := 3
+var money := 0
+var in_round := false
+
 
 func _ready() -> void:
 	randomize()
 	_build_ui()
-	_set_status("Poker roguelike prototype ready. Gameplay systems will land in the next phases.")
+	_start_new_run()
 
 
 func _build_ui() -> void:
@@ -78,26 +96,24 @@ func _build_ui() -> void:
 	shop_panel.add_theme_constant_override("separation", 10)
 	root.add_child(shop_panel)
 
-	_render_placeholder()
+	_create_action_buttons()
 
 
-func _render_placeholder() -> void:
-	for i in range(8):
-		var card := Button.new()
-		card.text = "Card"
-		card.custom_minimum_size = Vector2(82, 124)
-		card.disabled = true
-		hand_container.add_child(card)
-
-	var play_button := Button.new()
+func _create_action_buttons() -> void:
+	play_button = Button.new()
 	play_button.text = "Play Hand"
-	play_button.disabled = true
+	play_button.pressed.connect(_on_play_pressed)
 	action_container.add_child(play_button)
 
-	var discard_button := Button.new()
+	discard_button = Button.new()
 	discard_button.text = "Discard"
-	discard_button.disabled = true
+	discard_button.pressed.connect(_on_discard_pressed)
 	action_container.add_child(discard_button)
+
+	new_run_button = Button.new()
+	new_run_button.text = "New Run"
+	new_run_button.pressed.connect(_start_new_run)
+	action_container.add_child(new_run_button)
 
 
 func _make_stat_label(text: String) -> Label:
@@ -109,3 +125,144 @@ func _make_stat_label(text: String) -> Label:
 
 func _set_status(text: String) -> void:
 	status_label.text = text
+
+
+func _start_new_run() -> void:
+	round_number = 1
+	current_score = 0
+	target_score = 300
+	hands_left = 4
+	discards_left = 3
+	money = 0
+	in_round = true
+	deck.reset_standard()
+	deck.shuffle()
+	hand.clear()
+	selected_indices.clear()
+	_draw_to_hand_size()
+	_set_status("Select up to 5 cards, then play or discard.")
+	_refresh_ui()
+
+
+func _draw_to_hand_size() -> void:
+	var needed := HAND_SIZE - hand.size()
+	if needed > 0:
+		hand.append_array(deck.draw(needed))
+
+
+func _refresh_ui() -> void:
+	round_label.text = "Round %d" % round_number
+	target_label.text = "Target %d" % target_score
+	score_label.text = "Score %d" % current_score
+	hand_label.text = "Hands %d" % hands_left
+	discard_label.text = "Discards %d" % discards_left
+	money_label.text = "$%d" % money
+	play_button.disabled = not in_round or selected_indices.is_empty()
+	discard_button.disabled = not in_round or selected_indices.is_empty() or discards_left <= 0
+	_render_hand()
+	_render_jokers()
+
+
+func _render_hand() -> void:
+	_clear_children(hand_container)
+	for index in range(hand.size()):
+		var card_data := hand[index]
+		var card := Button.new()
+		card.text = card_data.display_name()
+		card.toggle_mode = true
+		card.button_pressed = selected_indices.has(index)
+		card.custom_minimum_size = Vector2(82, 124)
+		card.add_theme_font_size_override("font_size", 22)
+		if card_data.is_red():
+			card.add_theme_color_override("font_color", Color(0.85, 0.1, 0.13))
+		else:
+			card.add_theme_color_override("font_color", Color(0.05, 0.09, 0.14))
+		if selected_indices.has(index):
+			card.modulate = Color(1.0, 0.92, 0.55)
+		card.pressed.connect(_on_card_pressed.bind(index))
+		hand_container.add_child(card)
+
+
+func _render_jokers() -> void:
+	_clear_children(joker_container)
+	var empty := Label.new()
+	empty.text = "Jokers arrive in a later phase"
+	joker_container.add_child(empty)
+
+
+func _on_card_pressed(index: int) -> void:
+	if not in_round:
+		return
+	if selected_indices.has(index):
+		selected_indices.erase(index)
+	elif selected_indices.size() < MAX_PLAYED_CARDS:
+		selected_indices.append(index)
+	else:
+		_set_status("You can select at most 5 cards.")
+	_refresh_ui()
+
+
+func _on_play_pressed() -> void:
+	if selected_indices.is_empty():
+		return
+	var played := _selected_cards()
+	var hand_result := HandEvaluator.evaluate(played)
+	var card_chips := _card_chip_total(played)
+	var total_chips := int(hand_result["chips"]) + card_chips
+	var mult := int(hand_result["mult"])
+	var score := total_chips * mult
+	current_score += score
+	hands_left -= 1
+	_remove_selected_cards()
+	_draw_to_hand_size()
+	_set_status("%s: (%d base + %d cards) x %d = %d" % [hand_result["name"], hand_result["chips"], card_chips, mult, score])
+	if current_score >= target_score:
+		_end_round(true)
+	elif hands_left <= 0:
+		_end_round(false)
+	_refresh_ui()
+
+
+func _on_discard_pressed() -> void:
+	if selected_indices.is_empty() or discards_left <= 0:
+		return
+	_remove_selected_cards()
+	discards_left -= 1
+	_draw_to_hand_size()
+	_set_status("Discarded selected cards.")
+	_refresh_ui()
+
+
+func _selected_cards() -> Array[CardData]:
+	var played: Array[CardData] = []
+	for index in selected_indices:
+		played.append(hand[index])
+	return played
+
+
+func _card_chip_total(cards: Array[CardData]) -> int:
+	var total := 0
+	for card in cards:
+		total += card.score_value()
+	return total
+
+
+func _remove_selected_cards() -> void:
+	selected_indices.sort()
+	selected_indices.reverse()
+	for index in selected_indices:
+		hand.remove_at(index)
+	selected_indices.clear()
+
+
+func _end_round(won: bool) -> void:
+	in_round = false
+	if won:
+		_set_status("Round cleared. Shop and progression arrive in the next phases.")
+	else:
+		_set_status("Run failed. Start a new run to try again.")
+
+
+func _clear_children(node: Node) -> void:
+	for child in node.get_children():
+		child.queue_free()

@@ -349,10 +349,10 @@ Buy $价格    小丑牌名称 - 小丑牌效果
 项目已配置 Godot 窗口拉伸：
 
 ```text
-viewport_width = 1280
-viewport_height = 720
-min_width = 960
-min_height = 540
+viewport_width = 1600
+viewport_height = 900
+min_width = 1280
+min_height = 720
 stretch/mode = canvas_items
 stretch/aspect = expand
 ```

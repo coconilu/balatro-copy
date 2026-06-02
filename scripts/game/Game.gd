@@ -80,7 +80,7 @@ func _build_ui() -> void:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(root)
 
-	var score_panel := _make_panel(Vector2(300, 0), Color(0.10, 0.15, 0.13))
+	var score_panel := _make_panel(Vector2(340, 0), Color(0.10, 0.15, 0.13))
 	score_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(score_panel)
 
@@ -684,7 +684,7 @@ func _responsive_card_size() -> Vector2:
 	var available_width: float = max(hand_container.size.x, 760.0)
 	var gap_total: float = max(HAND_SIZE - 1, 0) * 8.0
 	var width: float = floor((available_width - gap_total) / HAND_SIZE)
-	width = clamp(width, 72.0, 96.0)
+	width = clamp(width, 78.0, 104.0)
 	return Vector2(width, width * 1.38)
 
 

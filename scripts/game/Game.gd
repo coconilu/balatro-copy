@@ -749,9 +749,9 @@ func _render_shop() -> void:
 
 
 func _make_shop_offer_card(index: int, joker) -> PanelContainer:
-	var can_buy := money >= joker.price and owned_jokers.size() < JokerManagerScript.MAX_JOKERS
-	var bg_color := Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
-	var border_color := _joker_type_color(joker.effect_type)
+	var can_buy: bool = money >= joker.price and owned_jokers.size() < JokerManagerScript.MAX_JOKERS
+	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
+	var border_color: Color = _joker_type_color(joker.effect_type)
 	var card := _make_panel(Vector2(220, 176), bg_color)
 	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

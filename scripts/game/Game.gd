@@ -617,7 +617,9 @@ func _refresh_ui() -> void:
 	discard_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty() or discards_left <= 0
 	next_round_button.visible = game_phase == GamePhase.SHOP
 	refresh_shop_button.visible = game_phase == GamePhase.SHOP
+	refresh_shop_button.text = "刷新商品 $%d" % SHOP_REFRESH_COST
 	refresh_shop_button.disabled = money < SHOP_REFRESH_COST
+	refresh_shop_button.tooltip_text = "花费 $%d 重新生成商品" % SHOP_REFRESH_COST if money >= SHOP_REFRESH_COST else "金币不足，无法刷新"
 	new_run_button.visible = game_phase != GamePhase.ROUND
 	play_view.visible = game_phase != GamePhase.SHOP
 	shop_view.visible = game_phase == GamePhase.SHOP
@@ -714,11 +716,17 @@ func _render_shop() -> void:
 		return
 
 	var title := Label.new()
-	title.text = "小丑牌槽位 %d/%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS]
+	title.text = "小丑牌槽位 %d/%d  ·  金币 $%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS, money]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
 	shop_panel.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "选择一张强化牌，刷新商品，或保留金币进入下一关。"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Color(0.72, 0.78, 0.72))
+	shop_panel.add_child(hint)
 
 	if shop_offers.is_empty():
 		var empty := Label.new()
@@ -728,31 +736,114 @@ func _render_shop() -> void:
 		shop_panel.add_child(empty)
 		return
 
+	var offers_grid := GridContainer.new()
+	offers_grid.columns = 3
+	offers_grid.add_theme_constant_override("h_separation", 12)
+	offers_grid.add_theme_constant_override("v_separation", 12)
+	offers_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_panel.add_child(offers_grid)
+
 	for index in range(shop_offers.size()):
 		var joker = shop_offers[index]
-		var offer_panel := _make_panel(Vector2(0, 78), Color(0.08, 0.12, 0.16))
-		shop_panel.add_child(offer_panel)
+		offers_grid.add_child(_make_shop_offer_card(index, joker))
 
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 10)
-		offer_panel.add_child(row)
 
-		var buy := Button.new()
-		buy.text = "买入 $%d" % joker.price
-		buy.disabled = money < joker.price or owned_jokers.size() >= JokerManagerScript.MAX_JOKERS
-		buy.custom_minimum_size = Vector2(96, 44)
-		buy.pressed.connect(_on_buy_joker_pressed.bind(index))
-		row.add_child(buy)
+func _make_shop_offer_card(index: int, joker) -> PanelContainer:
+	var can_buy := money >= joker.price and owned_jokers.size() < JokerManagerScript.MAX_JOKERS
+	var bg_color := Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
+	var border_color := _joker_type_color(joker.effect_type)
+	var card := _make_panel(Vector2(220, 176), bg_color)
+	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-		var text := Label.new()
-		text.text = "%s\n%s" % [joker.title, joker.description]
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
-		text.add_theme_font_size_override("font_size", 17)
-		text.custom_minimum_size = Vector2(520, 0)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(body)
+
+	var tag := Label.new()
+	tag.text = _joker_type_label(joker.effect_type)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 14)
+	tag.add_theme_color_override("font_color", Color(0.96, 0.94, 0.86))
+	tag.add_theme_stylebox_override("normal", _label_card_style(border_color.darkened(0.45), border_color))
+	body.add_child(tag)
+
+	var title := Label.new()
+	title.text = joker.title
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+	body.add_child(title)
+
+	var description := Label.new()
+	description.text = joker.description
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_color_override("font_color", Color(0.88, 0.92, 0.86))
+	description.custom_minimum_size = Vector2(0, 48)
+	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(description)
+
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 8)
+	body.add_child(footer)
+
+	var price := Label.new()
+	price.text = "$%d" % joker.price
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	price.custom_minimum_size = Vector2(48, 36)
+	price.add_theme_font_size_override("font_size", 20)
+	price.add_theme_color_override("font_color", Color(1.0, 0.64, 0.04))
+	price.add_theme_stylebox_override("normal", _label_card_style(Color(0.16, 0.12, 0.04), Color(0.62, 0.42, 0.06)))
+	footer.add_child(price)
+
+	var buy := Button.new()
+	buy.text = "买入" if can_buy else _shop_block_reason(joker)
+	buy.disabled = not can_buy
+	buy.custom_minimum_size = Vector2(96, 36)
+	buy.tooltip_text = "购买 %s" % joker.title if can_buy else _shop_block_reason(joker)
+	buy.pressed.connect(_on_buy_joker_pressed.bind(index))
+	footer.add_child(buy)
+
+	return card
+
+
+func _joker_type_label(effect_type: String) -> String:
+	match effect_type:
+		"flat_chips", "suit_chips", "hand_chips", "first_hand_chips":
+			return "筹码"
+		"flat_mult", "even_rank_mult", "last_hand_mult", "discard_next_mult", "growth_mult":
+			return "倍率"
+		"hand_mult_factor":
+			return "牌型倍率"
+		"suit_chance_chips":
+			return "概率"
+		_:
+			return "特殊"
+
+
+func _joker_type_color(effect_type: String) -> Color:
+	match effect_type:
+		"flat_chips", "suit_chips", "hand_chips", "first_hand_chips":
+			return Color(0.16, 0.52, 0.86)
+		"flat_mult", "even_rank_mult", "last_hand_mult", "discard_next_mult", "growth_mult":
+			return Color(0.86, 0.20, 0.20)
+		"hand_mult_factor":
+			return Color(0.64, 0.36, 0.86)
+		"suit_chance_chips":
+			return Color(0.86, 0.56, 0.18)
+		_:
+			return Color(0.42, 0.58, 0.48)
+
+
+func _shop_block_reason(joker) -> String:
+	if owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
+		return "槽位满"
+	if money < joker.price:
+		return "金币不足"
+	return "不可买"
 
 
 func _on_card_pressed(index: int) -> void:

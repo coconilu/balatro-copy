@@ -61,6 +61,8 @@ var owned_jokers: Array = []
 var shop_offers: Array = []
 var last_score_result := {}
 var discard_bonus_mult := 0
+var pending_discard_triggers: Array = []
+var last_triggered_joker_ids: Array = []
 
 
 func _ready() -> void:
@@ -481,6 +483,14 @@ func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void
 	_pulse_control(mult_value_label)
 
 
+func _set_triggered_jokers(triggers: Array) -> void:
+	last_triggered_joker_ids.clear()
+	for trigger in triggers:
+		var joker_id := str(trigger.get("id", ""))
+		if joker_id != "" and not last_triggered_joker_ids.has(joker_id):
+			last_triggered_joker_ids.append(joker_id)
+
+
 func _render_score_steps(score_result: Dictionary) -> void:
 	_clear_children(score_steps_container)
 	if score_result.is_empty():
@@ -492,6 +502,8 @@ func _render_score_steps(score_result: Dictionary) -> void:
 	score_steps_container.add_child(_make_score_step_label("筹码 %d" % score_result["chips"], Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78)))
 	score_steps_container.add_child(_make_score_step_label("倍率 %s" % _format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
 	score_steps_container.add_child(_make_score_step_label("+%d 分" % score_result["score"], Color(0.24, 0.18, 0.05), Color(0.80, 0.54, 0.08)))
+	for trigger in score_result.get("joker_triggers", []):
+		score_steps_container.add_child(_make_score_step_label("触发 " + str(trigger.get("title", "")), Color(0.16, 0.10, 0.24), Color(0.68, 0.48, 0.94)))
 
 
 func _render_scored_cards(cards: Array) -> void:
@@ -544,6 +556,8 @@ func _start_new_run() -> void:
 	shop_offers.clear()
 	last_score_result.clear()
 	discard_bonus_mult = 0
+	pending_discard_triggers.clear()
+	last_triggered_joker_ids.clear()
 	target_score = _target_for_round(round_number)
 	_start_round()
 
@@ -555,6 +569,8 @@ func _start_round() -> void:
 	discards_left = 3
 	game_phase = GamePhase.ROUND
 	discard_bonus_mult = 0
+	pending_discard_triggers.clear()
+	last_triggered_joker_ids.clear()
 	shop_panel.visible = false
 	shop_offers.clear()
 	deck.reset_standard()
@@ -678,14 +694,17 @@ func _render_jokers() -> void:
 
 	for joker in owned_jokers:
 		var item := Label.new()
-		item.text = "%s\n%s" % [joker.title, joker.description]
+		var triggered := last_triggered_joker_ids.has(joker.id)
+		item.text = "%s%s\n%s" % ["★ " if triggered else "", joker.title, joker.description]
 		item.custom_minimum_size = Vector2(160, 78)
 		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item.add_theme_color_override("font_color", Color(0.95, 0.90, 0.76))
-		item.add_theme_stylebox_override("normal", _label_card_style(Color(0.19, 0.13, 0.28), Color(0.54, 0.40, 0.74)))
+		item.add_theme_color_override("font_color", Color(1.0, 0.93, 0.58) if triggered else Color(0.95, 0.90, 0.76))
+		item.add_theme_stylebox_override("normal", _label_card_style(Color(0.30, 0.18, 0.08) if triggered else Color(0.19, 0.13, 0.28), Color(0.98, 0.72, 0.18) if triggered else Color(0.54, 0.40, 0.74)))
 		joker_container.add_child(item)
+		if triggered:
+			_pulse_control(item)
 
 
 func _render_shop() -> void:
@@ -773,10 +792,12 @@ func _on_play_pressed() -> void:
 		return
 	var played := _selected_cards()
 	var score_result := ScoreManagerScript.calculate_hand_score(played, owned_jokers, _score_context())
+	_set_triggered_jokers(score_result.get("joker_triggers", []))
 	current_score += int(score_result["score"])
 	last_score_result = score_result
 	hands_left -= 1
 	discard_bonus_mult = 0
+	pending_discard_triggers.clear()
 	_remove_selected_cards()
 	_draw_to_hand_size()
 	var message := "%s：筹码 %d x 倍率 %s = +%d，本关累计 %d/%d" % [
@@ -806,6 +827,8 @@ func _on_discard_pressed() -> void:
 	_draw_to_hand_size()
 	var discard_result := JokerManagerScript.on_discard(owned_jokers)
 	discard_bonus_mult += int(discard_result["mult_bonus"])
+	pending_discard_triggers.append_array(discard_result.get("triggers", []))
+	_set_triggered_jokers(discard_result.get("triggers", []))
 	var message := "已弃掉选中的牌。"
 	if not discard_result["messages"].is_empty():
 		message += " " + ", ".join(discard_result["messages"])
@@ -828,6 +851,7 @@ func _score_context() -> Dictionary:
 		"is_first_hand": hands_left == 4,
 		"is_last_hand": hands_left == 1,
 		"discard_bonus_mult": discard_bonus_mult,
+		"discard_bonus_triggers": pending_discard_triggers,
 	}
 
 

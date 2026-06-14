@@ -27,23 +27,24 @@ static func apply_jokers(score_result: Dictionary, cards: Array, jokers: Array, 
 	var chips := int(result["chips"])
 	var mult := float(result["mult"])
 	var messages: Array[String] = []
+	var triggers: Array = []
 
 	for joker in jokers:
 		match joker.effect_type:
 			"flat_chips":
 				chips += joker.chips
-				messages.append("%s +%d 筹码" % [joker.title, joker.chips])
+				_record_trigger(joker, "%s +%d 筹码" % [joker.title, joker.chips], messages, triggers)
 			"flat_mult":
 				mult += joker.mult
-				messages.append("%s +%d 倍率" % [joker.title, joker.mult])
+				_record_trigger(joker, "%s +%d 倍率" % [joker.title, joker.mult], messages, triggers)
 			"hand_chips":
 				if result["hand_name"] == joker.hand_name:
 					chips += joker.chips
-					messages.append("%s +%d 筹码" % [joker.title, joker.chips])
+					_record_trigger(joker, "%s +%d 筹码" % [joker.title, joker.chips], messages, triggers)
 			"hand_mult_factor":
 				if result["hand_name"] == joker.hand_name:
 					mult *= joker.mult_factor
-					messages.append("%s 倍率 x%.1f" % [joker.title, joker.mult_factor])
+					_record_trigger(joker, "%s 倍率 x%.1f" % [joker.title, joker.mult_factor], messages, triggers)
 			"suit_chips":
 				var suit_hits := 0
 				for card in cards:
@@ -52,7 +53,7 @@ static func apply_jokers(score_result: Dictionary, cards: Array, jokers: Array, 
 				if suit_hits > 0:
 					var suit_bonus: int = suit_hits * joker.chips
 					chips += suit_bonus
-					messages.append("%s +%d 筹码" % [joker.title, suit_bonus])
+					_record_trigger(joker, "%s +%d 筹码" % [joker.title, suit_bonus], messages, triggers)
 			"even_rank_mult":
 				var even_hits := 0
 				for card in cards:
@@ -61,15 +62,15 @@ static func apply_jokers(score_result: Dictionary, cards: Array, jokers: Array, 
 				if even_hits > 0:
 					var even_bonus: int = even_hits * joker.mult
 					mult += even_bonus
-					messages.append("%s +%d 倍率" % [joker.title, even_bonus])
+					_record_trigger(joker, "%s +%d 倍率" % [joker.title, even_bonus], messages, triggers)
 			"first_hand_chips":
 				if bool(context.get("is_first_hand", false)):
 					chips += joker.chips
-					messages.append("%s +%d 筹码" % [joker.title, joker.chips])
+					_record_trigger(joker, "%s +%d 筹码" % [joker.title, joker.chips], messages, triggers)
 			"last_hand_mult":
 				if bool(context.get("is_last_hand", false)):
 					mult += joker.mult
-					messages.append("%s +%d 倍率" % [joker.title, joker.mult])
+					_record_trigger(joker, "%s +%d 倍率" % [joker.title, joker.mult], messages, triggers)
 			"discard_next_mult":
 				pass
 			"suit_chance_chips":
@@ -80,20 +81,23 @@ static func apply_jokers(score_result: Dictionary, cards: Array, jokers: Array, 
 				if hits > 0:
 					var bonus: int = hits * joker.chips
 					chips += bonus
-					messages.append("%s +%d 筹码" % [joker.title, bonus])
+					_record_trigger(joker, "%s +%d 筹码" % [joker.title, bonus], messages, triggers)
 			"growth_mult":
 				mult += joker.mult
-				messages.append("%s +%d 倍率" % [joker.title, joker.mult])
+				_record_trigger(joker, "%s +%d 倍率" % [joker.title, joker.mult], messages, triggers)
 
 	var discard_bonus := int(context.get("discard_bonus_mult", 0))
 	if discard_bonus > 0:
 		mult += discard_bonus
 		messages.append("弃牌蓄力 +%d 倍率" % discard_bonus)
+		for trigger in context.get("discard_bonus_triggers", []):
+			triggers.append(trigger)
 
 	result["chips"] = chips
 	result["mult"] = mult
 	result["score"] = int(round(chips * mult))
 	result["joker_messages"] = messages
+	result["joker_triggers"] = triggers
 	return result
 
 
@@ -109,11 +113,22 @@ static func on_round_won(jokers: Array) -> Array[String]:
 static func on_discard(jokers: Array) -> Dictionary:
 	var mult_bonus := 0
 	var messages: Array[String] = []
+	var triggers: Array = []
 	for joker in jokers:
 		if joker.effect_type == "discard_next_mult":
 			mult_bonus += joker.mult
-			messages.append("%s：下一手 +%d 倍率" % [joker.title, joker.mult])
+			_record_trigger(joker, "%s：下一手 +%d 倍率" % [joker.title, joker.mult], messages, triggers)
 	return {
 		"mult_bonus": mult_bonus,
 		"messages": messages,
+		"triggers": triggers,
 	}
+
+
+static func _record_trigger(joker, message: String, messages: Array[String], triggers: Array) -> void:
+	messages.append(message)
+	triggers.append({
+		"id": joker.id,
+		"title": joker.title,
+		"message": message,
+	})

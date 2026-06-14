@@ -22,6 +22,7 @@ static func calculate_hand_score(cards: Array, jokers: Array = [], context: Dict
 		"mult": mult,
 		"score": int(round(total_chips * mult)),
 		"joker_messages": [],
+		"joker_triggers": [],
 	}
 
 	if not jokers.is_empty():

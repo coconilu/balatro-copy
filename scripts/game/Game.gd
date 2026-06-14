@@ -26,6 +26,8 @@ var hand_type_label: Label
 var progress_bar: ProgressBar
 var status_label: Label
 var score_feedback_label: Label
+var score_steps_container: HBoxContainer
+var scored_cards_container: HBoxContainer
 var shop_status_label: Label
 var joker_container: HBoxContainer
 var hand_container: HBoxContainer
@@ -145,6 +147,18 @@ func _build_ui() -> void:
 	score_feedback_label.add_theme_constant_override("shadow_offset_y", 2)
 	score_feedback_label.add_theme_stylebox_override("normal", _label_card_style(Color(0.08, 0.13, 0.14), Color(0.26, 0.38, 0.34)))
 	play_view.add_child(score_feedback_label)
+
+	score_steps_container = HBoxContainer.new()
+	score_steps_container.alignment = BoxContainer.ALIGNMENT_CENTER
+	score_steps_container.add_theme_constant_override("separation", 8)
+	score_steps_container.custom_minimum_size = Vector2(0, 42)
+	play_view.add_child(score_steps_container)
+
+	scored_cards_container = HBoxContainer.new()
+	scored_cards_container.alignment = BoxContainer.ALIGNMENT_CENTER
+	scored_cards_container.add_theme_constant_override("separation", 6)
+	scored_cards_container.custom_minimum_size = Vector2(0, 38)
+	play_view.add_child(scored_cards_container)
 
 	hand_container = HBoxContainer.new()
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -414,17 +428,77 @@ func _set_score_feedback(text: String, color: Color) -> void:
 	score_feedback_label.modulate = Color(1, 1, 1, 1)
 
 
-func _show_score_feedback(score_result: Dictionary) -> void:
+func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void:
 	_set_score_feedback(
 		"%s  +%d" % [_hand_name_cn(score_result["hand_name"]), score_result["score"]],
 		Color(0.98, 0.83, 0.38)
 	)
+	_render_score_steps(score_result)
+	_render_scored_cards(played_cards)
 	score_feedback_label.scale = Vector2(0.96, 0.96)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_BACK)
 	tween.set_ease(Tween.EASE_OUT)
 	tween.tween_property(score_feedback_label, "scale", Vector2(1.08, 1.08), 0.10)
 	tween.tween_property(score_feedback_label, "scale", Vector2.ONE, 0.14)
+	_pulse_control(score_label)
+	_pulse_control(chips_value_label)
+	_pulse_control(mult_value_label)
+
+
+func _render_score_steps(score_result: Dictionary) -> void:
+	_clear_children(score_steps_container)
+	if score_result.is_empty():
+		score_steps_container.visible = false
+		return
+
+	score_steps_container.visible = true
+	score_steps_container.add_child(_make_score_step_label(_hand_name_cn(score_result["hand_name"]), Color(0.18, 0.14, 0.24), Color(0.54, 0.40, 0.74)))
+	score_steps_container.add_child(_make_score_step_label("筹码 %d" % score_result["chips"], Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78)))
+	score_steps_container.add_child(_make_score_step_label("倍率 %s" % _format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
+	score_steps_container.add_child(_make_score_step_label("+%d 分" % score_result["score"], Color(0.24, 0.18, 0.05), Color(0.80, 0.54, 0.08)))
+
+
+func _render_scored_cards(cards: Array) -> void:
+	_clear_children(scored_cards_container)
+	if cards.is_empty():
+		scored_cards_container.visible = false
+		return
+
+	scored_cards_container.visible = true
+	for card_data in cards:
+		var label := Label.new()
+		label.text = _compact_card_text(card_data)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.custom_minimum_size = Vector2(56, 32)
+		label.add_theme_font_size_override("font_size", 18)
+		label.add_theme_color_override("font_color", Color(0.84, 0.06, 0.08) if card_data.is_red() else Color(0.94, 0.95, 0.90))
+		label.add_theme_stylebox_override("normal", _label_card_style(Color(0.98, 0.96, 0.90) if card_data.is_red() else Color(0.09, 0.13, 0.15), Color(0.80, 0.62, 0.30)))
+		scored_cards_container.add_child(label)
+
+
+func _make_score_step_label(text: String, bg_color: Color, border_color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(116, 34)
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", Color(0.94, 0.95, 0.90))
+	label.add_theme_stylebox_override("normal", _label_card_style(bg_color, border_color))
+	return label
+
+
+func _pulse_control(control: Control) -> void:
+	if not is_instance_valid(control):
+		return
+	control.scale = Vector2(0.95, 0.95)
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_BACK)
+	tween.set_ease(Tween.EASE_OUT)
+	tween.tween_property(control, "scale", Vector2(1.10, 1.10), 0.09)
+	tween.tween_property(control, "scale", Vector2.ONE, 0.13)
 
 
 func _start_new_run() -> void:
@@ -453,6 +527,8 @@ func _start_round() -> void:
 	hand.clear()
 	selected_indices.clear()
 	_draw_to_hand_size()
+	_render_score_steps({})
+	_render_scored_cards([])
 	_set_score_feedback("第 %d 关开始" % round_number, Color(0.98, 0.83, 0.38))
 	_set_status("第 %d 关：在出牌次数用完前至少得到 %d 分。" % [round_number, target_score])
 	_refresh_ui()
@@ -637,7 +713,7 @@ func _on_play_pressed() -> void:
 	if not score_result["joker_messages"].is_empty():
 		message += " | " + ", ".join(score_result["joker_messages"])
 	_set_status(message)
-	_show_score_feedback(score_result)
+	_show_score_feedback(score_result, played)
 	if current_score >= target_score:
 		_end_round(true)
 	elif hands_left <= 0:
@@ -833,6 +909,10 @@ func _card_face_text(card_data) -> String:
 	var rank := CardData.rank_name(card_data.rank)
 	var suit := _suit_symbol(card_data.suit)
 	return "%s %s\n\n%s\n\n%s %s" % [rank, suit, suit, suit, rank]
+
+
+func _compact_card_text(card_data) -> String:
+	return "%s%s" % [CardData.rank_name(card_data.rank), _suit_symbol(card_data.suit)]
 
 
 func _responsive_card_size() -> Vector2:

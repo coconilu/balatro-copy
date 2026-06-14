@@ -24,10 +24,14 @@ var chips_value_label: Label
 var mult_value_label: Label
 var hand_type_label: Label
 var progress_bar: ProgressBar
+var phase_label: Label
 var status_label: Label
 var score_feedback_label: Label
 var score_steps_container: HBoxContainer
 var scored_cards_container: HBoxContainer
+var end_state_panel: PanelContainer
+var end_state_title_label: Label
+var end_state_body_label: Label
 var shop_status_label: Label
 var joker_container: HBoxContainer
 var hand_container: HBoxContainer
@@ -124,6 +128,12 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", Color(0.94, 0.88, 0.72))
 	play_view.add_child(title)
 
+	phase_label = Label.new()
+	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	phase_label.add_theme_font_size_override("font_size", 18)
+	phase_label.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+	play_view.add_child(phase_label)
+
 	joker_container = HBoxContainer.new()
 	joker_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	joker_container.add_theme_constant_override("separation", 8)
@@ -159,6 +169,8 @@ func _build_ui() -> void:
 	scored_cards_container.add_theme_constant_override("separation", 6)
 	scored_cards_container.custom_minimum_size = Vector2(0, 38)
 	play_view.add_child(scored_cards_container)
+
+	_build_end_state_panel()
 
 	hand_container = HBoxContainer.new()
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -295,6 +307,29 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	last_score_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
 	last_score_label.visible = true
 	parent.add_child(last_score_label)
+
+
+func _build_end_state_panel() -> void:
+	end_state_panel = _make_panel(Vector2(0, 120), Color(0.08, 0.13, 0.14))
+	end_state_panel.visible = false
+	play_view.add_child(end_state_panel)
+
+	var body := VBoxContainer.new()
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 8)
+	end_state_panel.add_child(body)
+
+	end_state_title_label = Label.new()
+	end_state_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_state_title_label.add_theme_font_size_override("font_size", 28)
+	end_state_title_label.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+	body.add_child(end_state_title_label)
+
+	end_state_body_label = Label.new()
+	end_state_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_state_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	end_state_body_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+	body.add_child(end_state_body_label)
 
 
 func _create_action_buttons() -> void:
@@ -548,21 +583,52 @@ func _refresh_ui() -> void:
 	discard_label.text = str(discards_left)
 	money_label.text = "$%d" % money
 	deck_label.text = str(deck.remaining())
-	selected_label.text = "Selected %d/%d" % [selected_indices.size(), MAX_PLAYED_CARDS]
+	selected_label.text = "已选择 %d/%d" % [selected_indices.size(), MAX_PLAYED_CARDS]
+	selected_label.visible = true
 	progress_bar.max_value = max(target_score, 1)
 	progress_bar.value = clamp(current_score, 0, target_score)
 	_update_preview()
 	_update_last_score()
+	_update_phase_ui()
+	play_button.visible = game_phase == GamePhase.ROUND
 	play_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty()
+	discard_button.visible = game_phase == GamePhase.ROUND
 	discard_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty() or discards_left <= 0
 	next_round_button.visible = game_phase == GamePhase.SHOP
 	refresh_shop_button.visible = game_phase == GamePhase.SHOP
 	refresh_shop_button.disabled = money < SHOP_REFRESH_COST
+	new_run_button.visible = game_phase != GamePhase.ROUND
 	play_view.visible = game_phase != GamePhase.SHOP
 	shop_view.visible = game_phase == GamePhase.SHOP
 	_render_hand()
 	_render_jokers()
 	_render_shop()
+
+
+func _update_phase_ui() -> void:
+	match game_phase:
+		GamePhase.ROUND:
+			phase_label.text = "选牌阶段"
+			phase_label.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+			end_state_panel.visible = false
+		GamePhase.SHOP:
+			phase_label.text = "商店阶段"
+			phase_label.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+			end_state_panel.visible = false
+		GamePhase.GAME_OVER:
+			phase_label.text = "挑战失败"
+			phase_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.28))
+			end_state_panel.visible = true
+			end_state_title_label.text = "挑战失败"
+			end_state_title_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.28))
+			end_state_body_label.text = "本关得分 %d/%d。调整出牌顺序、利用弃牌找牌，或购买更适合的牌型加成。" % [current_score, target_score]
+		GamePhase.COMPLETE:
+			phase_label.text = "通关完成"
+			phase_label.add_theme_color_override("font_color", Color(0.52, 1.0, 0.62))
+			end_state_panel.visible = true
+			end_state_title_label.text = "通关完成"
+			end_state_title_label.add_theme_color_override("font_color", Color(0.52, 1.0, 0.62))
+			end_state_body_label.text = "你完成了全部 %d 关，最终金币 $%d。" % [max_rounds, money]
 
 
 func _render_hand() -> void:
@@ -640,22 +706,28 @@ func _render_shop() -> void:
 
 	for index in range(shop_offers.size()):
 		var joker = shop_offers[index]
+		var offer_panel := _make_panel(Vector2(0, 78), Color(0.08, 0.12, 0.16))
+		shop_panel.add_child(offer_panel)
+
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 10)
-		shop_panel.add_child(row)
+		offer_panel.add_child(row)
 
 		var buy := Button.new()
-		buy.text = "购买 $%d" % joker.price
+		buy.text = "买入 $%d" % joker.price
 		buy.disabled = money < joker.price or owned_jokers.size() >= JokerManagerScript.MAX_JOKERS
+		buy.custom_minimum_size = Vector2(96, 44)
 		buy.pressed.connect(_on_buy_joker_pressed.bind(index))
 		row.add_child(buy)
 
 		var text := Label.new()
-		text.text = "%s - %s" % [joker.title, joker.description]
+		text.text = "%s\n%s" % [joker.title, joker.description]
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+		text.add_theme_font_size_override("font_size", 17)
 		text.custom_minimum_size = Vector2(520, 0)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
 
 

@@ -573,6 +573,11 @@ func _draw_to_hand_size() -> void:
 	var needed := HAND_SIZE - hand.size()
 	if needed > 0:
 		hand.append_array(deck.draw(needed))
+	_sort_hand_by_rank()
+
+
+func _sort_hand_by_rank() -> void:
+	hand.sort_custom(func(a, b): return a.rank > b.rank if a.rank != b.rank else a.suit < b.suit)
 
 
 func _refresh_ui() -> void:

@@ -25,6 +25,7 @@ var mult_value_label: Label
 var hand_type_label: Label
 var progress_bar: ProgressBar
 var status_label: Label
+var score_feedback_label: Label
 var shop_status_label: Label
 var joker_container: HBoxContainer
 var hand_container: HBoxContainer
@@ -131,6 +132,19 @@ func _build_ui() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
 	play_view.add_child(status_label)
+
+	score_feedback_label = Label.new()
+	score_feedback_label.text = "准备出牌"
+	score_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_feedback_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	score_feedback_label.custom_minimum_size = Vector2(0, 58)
+	score_feedback_label.add_theme_font_size_override("font_size", 24)
+	score_feedback_label.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
+	score_feedback_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	score_feedback_label.add_theme_constant_override("shadow_offset_x", 2)
+	score_feedback_label.add_theme_constant_override("shadow_offset_y", 2)
+	score_feedback_label.add_theme_stylebox_override("normal", _label_card_style(Color(0.08, 0.13, 0.14), Color(0.26, 0.38, 0.34)))
+	play_view.add_child(score_feedback_label)
 
 	hand_container = HBoxContainer.new()
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -255,17 +269,17 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	parent.add_child(progress_bar)
 
 	preview_label = Label.new()
-	preview_label.text = "Select cards to preview."
+	preview_label.text = "未选择牌"
 	preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	preview_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
-	preview_label.visible = false
+	preview_label.visible = true
 	parent.add_child(preview_label)
 
 	last_score_label = Label.new()
-	last_score_label.text = "No hand played yet."
+	last_score_label.text = "上次出牌：暂无"
 	last_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	last_score_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
-	last_score_label.visible = false
+	last_score_label.visible = true
 	parent.add_child(last_score_label)
 
 
@@ -392,6 +406,27 @@ func _set_status(text: String) -> void:
 		shop_status_label.text = text
 
 
+func _set_score_feedback(text: String, color: Color) -> void:
+	if not is_instance_valid(score_feedback_label):
+		return
+	score_feedback_label.text = text
+	score_feedback_label.add_theme_color_override("font_color", color)
+	score_feedback_label.modulate = Color(1, 1, 1, 1)
+
+
+func _show_score_feedback(score_result: Dictionary) -> void:
+	_set_score_feedback(
+		"%s  +%d" % [_hand_name_cn(score_result["hand_name"]), score_result["score"]],
+		Color(0.98, 0.83, 0.38)
+	)
+	score_feedback_label.scale = Vector2(0.96, 0.96)
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_BACK)
+	tween.set_ease(Tween.EASE_OUT)
+	tween.tween_property(score_feedback_label, "scale", Vector2(1.08, 1.08), 0.10)
+	tween.tween_property(score_feedback_label, "scale", Vector2.ONE, 0.14)
+
+
 func _start_new_run() -> void:
 	round_number = 1
 	money = 4
@@ -418,6 +453,7 @@ func _start_round() -> void:
 	hand.clear()
 	selected_indices.clear()
 	_draw_to_hand_size()
+	_set_score_feedback("第 %d 关开始" % round_number, Color(0.98, 0.83, 0.38))
 	_set_status("第 %d 关：在出牌次数用完前至少得到 %d 分。" % [round_number, target_score])
 	_refresh_ui()
 
@@ -590,16 +626,18 @@ func _on_play_pressed() -> void:
 	discard_bonus_mult = 0
 	_remove_selected_cards()
 	_draw_to_hand_size()
-	var message := "%s：（%d 基础 + %d 牌面）x %s = %d" % [
+	var message := "%s：筹码 %d x 倍率 %s = +%d，本关累计 %d/%d" % [
 		_hand_name_cn(score_result["hand_name"]),
-		score_result["base_chips"],
-		score_result["card_chips"],
+		score_result["chips"],
 		_format_number(float(score_result["mult"])),
 		score_result["score"],
+		current_score,
+		target_score,
 	]
 	if not score_result["joker_messages"].is_empty():
 		message += " | " + ", ".join(score_result["joker_messages"])
 	_set_status(message)
+	_show_score_feedback(score_result)
 	if current_score >= target_score:
 		_end_round(true)
 	elif hands_left <= 0:
@@ -618,6 +656,9 @@ func _on_discard_pressed() -> void:
 	var message := "已弃掉选中的牌。"
 	if not discard_result["messages"].is_empty():
 		message += " " + ", ".join(discard_result["messages"])
+	_set_score_feedback("弃牌蓄力 +%d 倍率" % discard_bonus_mult, Color(0.58, 0.78, 1.0))
+	if discard_bonus_mult <= 0:
+		_set_score_feedback("已弃牌", Color(0.90, 0.94, 0.86))
 	_set_status(message)
 	_refresh_ui()
 
@@ -660,15 +701,18 @@ func _end_round(won: bool) -> void:
 		shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
 		if round_number >= max_rounds:
 			game_phase = GamePhase.COMPLETE
+			_set_score_feedback("通关完成", Color(0.52, 1.0, 0.62))
 			_set_status("通关完成！你完成了全部 %d 关，剩余金币 $%d。" % [max_rounds, money])
 		else:
 			game_phase = GamePhase.SHOP
 			var message := "过关！获得 $%d。进入商店购买小丑牌，或直接下一关。" % reward
 			if not growth_messages.is_empty():
 				message += " " + ", ".join(growth_messages)
+			_set_score_feedback("过关  +$%d" % reward, Color(0.52, 1.0, 0.62))
 			_set_status(message)
 	else:
 		game_phase = GamePhase.GAME_OVER
+		_set_score_feedback("挑战失败", Color(1.0, 0.32, 0.28))
 		_set_status("本轮失败。点击重新开始再试一次。")
 
 
@@ -698,6 +742,7 @@ func _on_buy_joker_pressed(index: int) -> void:
 	money -= joker.price
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
+	_set_score_feedback("购买：%s" % joker.title, Color(0.98, 0.83, 0.38))
 	_set_status("已购买 %s。" % joker.title)
 	_refresh_ui()
 
@@ -711,6 +756,7 @@ func _on_refresh_shop_pressed() -> void:
 
 	money -= SHOP_REFRESH_COST
 	shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
+	_set_score_feedback("商店刷新", Color(0.98, 0.83, 0.38))
 	_set_status("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST)
 	_refresh_ui()
 
@@ -749,7 +795,7 @@ func _hand_name_cn(hand_name: String) -> String:
 
 func _update_preview() -> void:
 	if selected_indices.is_empty():
-		preview_label.text = "选择最多 5 张牌来预览牌型。"
+		preview_label.text = "本手预览：未选择"
 		chips_value_label.text = "0"
 		mult_value_label.text = "0"
 		hand_type_label.text = "未选择"
@@ -760,7 +806,7 @@ func _update_preview() -> void:
 	chips_value_label.text = str(result["chips"])
 	mult_value_label.text = _format_number(float(result["mult"]))
 	hand_type_label.text = _hand_name_cn(result["hand_name"])
-	preview_label.text = "%s\nChips %d | Mult %s | Score %d" % [
+	preview_label.text = "本手预览：%s\n筹码 %d x 倍率 %s = %d" % [
 		_hand_name_cn(result["hand_name"]),
 		result["chips"],
 		_format_number(float(result["mult"])),
@@ -770,11 +816,13 @@ func _update_preview() -> void:
 
 func _update_last_score() -> void:
 	if last_score_result.is_empty():
-		last_score_label.text = "No hand played yet."
+		last_score_label.text = "上次出牌：暂无"
 		return
 
-	last_score_label.text = "%s\nChips %d | Mult %s | Score %d" % [
+	last_score_label.text = "上次出牌：%s\n基础 %d + 牌面 %d，最终筹码 %d x 倍率 %s = %d" % [
 		_hand_name_cn(last_score_result["hand_name"]),
+		last_score_result["base_chips"],
+		last_score_result["card_chips"],
 		last_score_result["chips"],
 		_format_number(float(last_score_result["mult"])),
 		last_score_result["score"],

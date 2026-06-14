@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Godot 学习路线：从 0 到开源贡献者</title>
+  <style>
+    :root {
+      --bg: #101615;
+      --panel: #16201f;
+      --panel-2: #1d2a28;
+      --text: #ecf4ef;
+      --muted: #a9bbb4;
+      --line: #2d403d;
+      --accent: #7dd3a8;
+      --accent-2: #f3c969;
+      --accent-3: #7aa7ff;
+      --danger: #ff8a8a;
+      --code: #0b1110;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(180deg, rgba(125, 211, 168, 0.08), transparent 340px),
+        var(--bg);
+      color: var(--text);
+      font-family:
+        Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      line-height: 1.72;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      padding: 0.12rem 0.38rem;
+      border: 1px solid rgba(125, 211, 168, 0.16);
+      border-radius: 6px;
+      background: var(--code);
+      color: #d6ffe8;
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: 0.93em;
+    }
+
+    pre {
+      overflow: auto;
+      padding: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--code);
+      color: #d6ffe8;
+      line-height: 1.5;
+    }
+
+    pre code {
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 32px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    aside {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(22, 32, 31, 0.92);
+      box-shadow: var(--shadow);
+    }
+
+    aside h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent-2);
+    }
+
+    aside nav {
+      display: grid;
+      gap: 7px;
+    }
+
+    aside a {
+      display: block;
+      padding: 7px 9px;
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    aside a:hover {
+      background: var(--panel-2);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    main {
+      min-width: 0;
+    }
+
+    .hero {
+      min-height: 440px;
+      display: grid;
+      align-content: center;
+      padding: 56px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(135deg, rgba(125, 211, 168, 0.16), transparent 52%),
+        linear-gradient(45deg, rgba(122, 167, 255, 0.12), transparent 58%),
+        var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--accent-2);
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 960px;
+      margin: 0;
+      font-size: clamp(2.2rem, 6vw, 5rem);
+      line-height: 1.04;
+      letter-spacing: 0;
+    }
+
+    .hero p {
+      max-width: 900px;
+      margin: 24px 0 0;
+      color: var(--muted);
+      font-size: 1.15rem;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 28px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(11, 17, 16, 0.42);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    section {
+      margin-top: 28px;
+      padding: 34px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(22, 32, 31, 0.86);
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      color: var(--text);
+      font-size: 2rem;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 30px 0 12px;
+      color: var(--accent-2);
+      font-size: 1.35rem;
+      letter-spacing: 0;
+    }
+
+    h4 {
+      margin: 22px 0 8px;
+      color: var(--accent);
+      font-size: 1.05rem;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul,
+    ol {
+      margin: 10px 0 18px;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin: 6px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    th {
+      background: rgba(125, 211, 168, 0.1);
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-2);
+    }
+
+    .card h3,
+    .card h4 {
+      margin-top: 0;
+    }
+
+    .callout {
+      padding: 18px;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      background: rgba(125, 211, 168, 0.08);
+    }
+
+    .warning {
+      border-left-color: var(--danger);
+      background: rgba(255, 138, 138, 0.08);
+    }
+
+    .task-list {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .task-list li {
+      position: relative;
+      padding-left: 30px;
+    }
+
+    .task-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.55em;
+      width: 14px;
+      height: 14px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      background: rgba(125, 211, 168, 0.08);
+    }
+
+    .phase {
+      display: inline-flex;
+      margin-bottom: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(243, 201, 105, 0.14);
+      color: var(--accent-2);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .two-col {
+      columns: 2;
+      column-gap: 36px;
+    }
+
+    .source-list {
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    footer {
+      margin: 28px 0 10px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      text-align: center;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        display: block;
+        padding: 16px;
+      }
+
+      aside {
+        position: static;
+        max-height: none;
+        margin-bottom: 18px;
+      }
+
+      .hero {
+        padding: 32px 24px;
+        min-height: 360px;
+      }
+
+      section {
+        padding: 24px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .two-col {
+        columns: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside aria-label="目录">
+      <h2>目录</h2>
+      <nav>
+        <a href="#overview">总览</a>
+        <a href="#mindset">学习方法</a>
+        <a href="#phase-1">基础阶段：1-2 周</a>
+        <a href="#phase-2">进阶阶段：1-3 月</a>
+        <a href="#phase-3">实战阶段：3-6 月</a>
+        <a href="#advanced">进阶方向</a>
+        <a href="#balatro-lab">结合当前项目练习</a>
+        <a href="#contribution">开源贡献流程</a>
+        <a href="#portfolio">作品集标准</a>
+        <a href="#checklists">验收清单</a>
+        <a href="#resources">官方资源</a>
+      </nav>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <p class="eyebrow">Godot 4.6 学习路线</p>
+        <h1>从 0 到开源贡献者</h1>
+        <p>
+          这是一份按「基础阶段 → 进阶阶段 → 实战阶段 → 引擎源码和渲染优化」组织的实操教程。
+          目标不是把文档读完，而是在每个阶段交付一个可运行、可展示、可复盘的成果。
+        </p>
+        <div class="meta">
+          <span class="pill">周期：6 个月主线</span>
+          <span class="pill">路线：GDScript → 2D 游戏 → 插件 → 开源贡献</span>
+          <span class="pill">适用：已有一点编程基础更佳</span>
+          <span class="pill">项目：可结合 balatro-2 原型实践</span>
+        </div>
+      </header>
+
+      <section id="overview">
+        <h2>总览</h2>
+        <p>
+          你给出的路线非常合理，但可以再补上一条核心原则：每个阶段都要有「作品」和「贡献记录」。
+          Godot 学习很容易陷入看教程、抄 Demo、切新项目的循环。真正拉开差距的是：能否把一个小系统做完整，
+          能否读懂别人项目的结构，能否把问题拆成可提交的修复。
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>阶段</th>
+              <th>时间</th>
+              <th>目标</th>
+              <th>最终产物</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>基础阶段</td>
+              <td>1-2 周</td>
+              <td>掌握 Godot 的节点、场景、信号、GDScript、输入、简单 UI</td>
+              <td>一个改造过的官方 2D 入门游戏，加一份学习笔记</td>
+            </tr>
+            <tr>
+              <td>进阶阶段</td>
+              <td>1-3 月</td>
+              <td>能独立完成完整 2D 游戏，并写出一个编辑器插件</td>
+              <td>一个完整 2D 小游戏，一个可安装的 Godot 插件</td>
+            </tr>
+            <tr>
+              <td>实战阶段</td>
+              <td>3-6 月</td>
+              <td>进入真实项目协作：修 bug、做功能、写文档、参与 code review</td>
+              <td>公开仓库、插件发布页、至少 3 个有效 PR 或一个商业化 Demo</td>
+            </tr>
+            <tr>
+              <td>进阶方向</td>
+              <td>长期</td>
+              <td>阅读 Godot 源码，理解渲染、构建系统、性能分析</td>
+              <td>能编译引擎、定位源码问题、提交小型引擎 PR</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>最短成功路径：</strong>
+          先做 2D，不急着碰 3D 和 Vulkan。Godot 官方文档也建议新人从 2D 游戏开始，因为 2D 能更快理解编辑器、节点、场景和游戏循环。
+          等你能稳定完成小型 2D 项目后，再进入插件、源码和渲染方向。
+        </div>
+      </section>
+
+      <section id="mindset">
+        <h2>学习方法</h2>
+        <p>
+          这条路线可以用「三遍学习法」推进：第一遍跟做，第二遍改造，第三遍独立重写。
+          只跟做容易产生熟悉感，但熟悉感不等于能力。你需要在每个阶段逼自己做一点点脱离教程的变化。
+        </p>
+
+        <div class="grid">
+          <article class="card">
+            <h3>第一遍：照着做</h3>
+            <p>目标是消除陌生感。不要追求架构优雅，先让节点跑起来、信号连起来、脚本挂上去。</p>
+          </article>
+          <article class="card">
+            <h3>第二遍：主动改</h3>
+            <p>改规则、改 UI、加一个敌人、加一个状态、加一个菜单。这个阶段会暴露你是否真的理解了代码。</p>
+          </article>
+          <article class="card">
+            <h3>第三遍：独立做</h3>
+            <p>关掉教程，只保留需求列表。遇到问题再查文档。能做到这一步，才算把知识变成手感。</p>
+          </article>
+          <article class="card">
+            <h3>第四步：写下来</h3>
+            <p>每周写一篇短笔记：我做了什么、卡在哪里、怎么解决、下次避免什么。开源贡献很看重这种表达能力。</p>
+          </article>
+        </div>
+
+        <h3>每天的固定训练</h3>
+        <ul>
+          <li>30 分钟：读官方文档或源码注释。</li>
+          <li>60-120 分钟：做功能，不只看视频。</li>
+          <li>15 分钟：写日志，记录今天踩的坑。</li>
+          <li>10 分钟：整理 Git commit，保持小步提交。</li>
+        </ul>
+
+        <h3>Git 习惯从第一天开始</h3>
+        <pre><code>git status
+git add scenes scripts docs
+git commit -m "feat: add player movement prototype"
+git log --oneline --decorate -5</code></pre>
+        <p>
+          开源贡献者不是「会写很多代码的人」，而是「能把变更整理成别人愿意 review 的人」。
+          从一开始就练习小 commit、清晰标题、可复现说明，后面会省很多力气。
+        </p>
+      </section>
+
+      <section id="phase-1">
+        <span class="phase">基础阶段：1-2 周</span>
+        <h2>GDScript 基础 + 官方入门教程</h2>
+        <p>
+          这个阶段的目标是建立 Godot 的基本心智模型：场景是可组合对象，节点负责行为和显示，信号负责解耦通信，
+          GDScript 负责把交互和规则粘起来。你不需要一开始就学完所有 API。
+        </p>
+
+        <h3>第 1-2 天：编辑器、节点和场景</h3>
+        <p>学习重点：</p>
+        <ul>
+          <li>理解 <code>Node</code>、<code>Node2D</code>、<code>Control</code> 的区别。</li>
+          <li>理解场景可以实例化，场景既是 prefab，也是模块边界。</li>
+          <li>会创建项目、主场景、子场景、脚本，并运行项目。</li>
+          <li>认识 Inspector、Scene 树、FileSystem、Debugger、Output。</li>
+        </ul>
+
+        <p>练习：</p>
+        <ol>
+          <li>创建一个空项目。</li>
+          <li>做一个 <code>Main.tscn</code>，里面放一个可移动的方块。</li>
+          <li>把方块拆成 <code>Player.tscn</code>，再实例化到主场景。</li>
+          <li>加一个 Label，显示坐标或速度。</li>
+        </ol>
+
+        <h3>第 3-5 天：GDScript 核心语法</h3>
+        <p>学习重点：</p>
+        <ul>
+          <li>变量：<code>var</code>、类型标注、常量 <code>const</code>。</li>
+          <li>函数：参数、返回值、生命周期函数 <code>_ready()</code>、<code>_process()</code>、<code>_physics_process()</code>。</li>
+          <li>集合：<code>Array</code>、<code>Dictionary</code>。</li>
+          <li>资源和节点引用：<code>preload()</code>、<code>load()</code>、<code>@export</code>、<code>@onready</code>。</li>
+          <li>信号：自定义 signal、连接按钮、连接碰撞事件。</li>
+        </ul>
+
+        <pre><code>extends CharacterBody2D
+
+@export var speed := 260.0
+
+func _physics_process(delta: float) -> void:
+    var input_vector := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+    velocity = input_vector * speed
+    move_and_slide()</code></pre>
+
+        <p>验收标准：</p>
+        <ul class="task-list">
+          <li>你能解释 <code>_process()</code> 和 <code>_physics_process()</code> 的区别。</li>
+          <li>你能不用复制代码，写出一个移动角色。</li>
+          <li>你能让按钮点击后改变游戏状态。</li>
+          <li>你能用信号让两个节点通信，而不是到处硬找节点。</li>
+        </ul>
+
+        <h3>第 6-10 天：官方 Your First 2D Game</h3>
+        <p>
+          跟做官方 2D 入门游戏。不要只跑通，一边做一边画结构图：
+          哪个场景负责玩家、哪个负责敌人、哪个负责 HUD、主场景怎么连接它们。
+        </p>
+
+        <p>跟做后必须改造 3 个点：</p>
+        <ul>
+          <li>加一种新的敌人行为，例如更快、更慢、会追踪玩家。</li>
+          <li>加一个暂停菜单或重新开始界面。</li>
+          <li>加一个难度曲线，例如分数越高敌人越多。</li>
+        </ul>
+
+        <h3>第 11-14 天：独立复刻一个微型游戏</h3>
+        <p>从下面选一个，不要贪大：</p>
+        <ul>
+          <li>打砖块：球、挡板、砖块、分数、关卡。</li>
+          <li>贪吃蛇：网格、输入队列、食物、增长、死亡。</li>
+          <li>迷你弹幕：玩家移动、敌人生成、子弹池、碰撞。</li>
+          <li>卡牌点击 Demo：抽牌、选牌、出牌、结算。</li>
+        </ul>
+
+        <p>阶段产物：</p>
+        <ul>
+          <li>一个公开或本地 Git 仓库。</li>
+          <li>至少 10 个有意义 commit。</li>
+          <li>一个 <code>README.md</code>，写明玩法、操作、你学到了什么。</li>
+          <li>一张 GIF 或截图，证明项目可运行。</li>
+        </ul>
+      </section>
+
+      <section id="phase-2">
+        <span class="phase">进阶阶段：1-3 月</span>
+        <h2>完整 2D 游戏开发 + 插件开发</h2>
+        <p>
+          进阶阶段不再是「学某个 API」，而是学习如何组织一个可维护的小项目。
+          你的目标是做一个别人下载后能理解、能运行、能扩展的 2D 游戏。
+        </p>
+
+        <h3>第 1 个月：完整 2D 游戏垂直切片</h3>
+        <p>选择一个小但完整的题材：</p>
+        <ul>
+          <li>牌桌 Roguelike：抽牌、出牌、计分、商店、强化。</li>
+          <li>俯视角地牢：移动、攻击、敌人、房间、掉落。</li>
+          <li>平台跳跃：移动、跳跃、敌人、收集物、关卡选择。</li>
+          <li>塔防：路径、敌人波次、塔、升级、结算。</li>
+        </ul>
+
+        <p>垂直切片必须包含：</p>
+        <ul>
+          <li>开始界面、游戏界面、失败或胜利界面。</li>
+          <li>至少 1 个完整关卡或 1 局完整循环。</li>
+          <li>可保存的设置，例如音量、窗口模式或键位。</li>
+          <li>基础音效和 UI 反馈。</li>
+          <li>导出到 Windows 可执行文件。</li>
+        </ul>
+
+        <h4>推荐目录结构</h4>
+        <pre><code>res://
+  scenes/
+    main/
+    gameplay/
+    ui/
+    actors/
+  scripts/
+    core/
+    gameplay/
+    ui/
+    data/
+  resources/
+    cards/
+    enemies/
+    levels/
+  assets/
+    sprites/
+    audio/
+    fonts/
+  addons/
+  tests/
+  docs/</code></pre>
+
+        <p>
+          一开始目录不需要完美，但要有边界意识。UI 脚本不要直接塞满战斗规则，数据配置不要散落在主控制器里。
+          当一个脚本超过 500 行，就要开始问：这里是不是混了多个职责？
+        </p>
+
+        <h3>第 2 个月：系统化能力</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>能力</th>
+              <th>要学什么</th>
+              <th>练习任务</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>数据驱动</td>
+              <td><code>Resource</code>、<code>@export</code>、配置表、关卡数据</td>
+              <td>把敌人、卡牌、技能从硬编码迁移到 Resource</td>
+            </tr>
+            <tr>
+              <td>UI 架构</td>
+              <td><code>Control</code>、容器布局、主题、弹窗、HUD</td>
+              <td>做设置菜单、商店界面、Tooltip</td>
+            </tr>
+            <tr>
+              <td>状态管理</td>
+              <td>游戏状态机、回合状态、暂停、切场景</td>
+              <td>实现 <code>MENU</code>、<code>PLAYING</code>、<code>SHOP</code>、<code>GAME_OVER</code></td>
+            </tr>
+            <tr>
+              <td>性能意识</td>
+              <td>对象池、Profiler、减少无意义 <code>_process</code></td>
+              <td>把频繁生成的子弹或卡牌动画改成复用</td>
+            </tr>
+            <tr>
+              <td>发布流程</td>
+              <td>导出模板、版本号、itch.io 页面、压缩包</td>
+              <td>发布一个可下载试玩版本</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>第 3 个月：插件开发</h3>
+        <p>
+          Godot 插件是进入开源生态的好入口。它比引擎源码更轻，但又能训练你写工具、读文档、考虑用户体验。
+          官方文档里的编辑器插件教程会带你创建 <code>plugin.cfg</code> 和 <code>EditorPlugin</code> 脚本。
+        </p>
+
+        <p>从这 4 类插件里选一个：</p>
+        <ul>
+          <li>项目模板生成器：一键创建推荐目录结构、主场景、基础 UI。</li>
+          <li>资源检查器：扫描未使用资源、缺失导入文件、命名不规范文件。</li>
+          <li>卡牌数据编辑器：可视化编辑卡牌名称、稀有度、效果、价格。</li>
+          <li>本地化工具：扫描文本 key，生成 CSV/JSON 翻译模板。</li>
+        </ul>
+
+        <h4>最小插件结构</h4>
+        <pre><code>addons/my_tool/
+  plugin.cfg
+  my_tool_plugin.gd
+  dock.tscn
+  dock.gd
+  icons/
+  README.md</code></pre>
+
+        <h4>插件验收标准</h4>
+        <ul class="task-list">
+          <li>能在 Project Settings 的 Plugins 页面启用和禁用。</li>
+          <li>启用后不会污染用户场景。</li>
+          <li>禁用后能清理自己添加的 dock、菜单、按钮或 autoload。</li>
+          <li>有 README，包含安装、使用、截图、Godot 版本。</li>
+          <li>有至少 1 个真实项目使用该插件。</li>
+        </ul>
+      </section>
+
+      <section id="phase-3">
+        <span class="phase">实战阶段：3-6 月</span>
+        <h2>贡献开源插件或做商业化独立游戏</h2>
+        <p>
+          到这个阶段，你应该选择一个主线。两条都能成长，但训练重点不同：
+          开源插件路线训练协作、维护、文档和兼容性；商业化独游路线训练产品判断、完成度、反馈迭代和发布。
+        </p>
+
+        <div class="grid">
+          <article class="card">
+            <h3>路线 A：开源插件贡献者</h3>
+            <ul>
+              <li>维护一个自己的插件。</li>
+              <li>给 2-3 个 Godot 插件提交 bugfix 或文档 PR。</li>
+              <li>学会 issue triage、复现工程、最小改动、兼容版本说明。</li>
+              <li>目标是成为「别人愿意合并你 PR」的人。</li>
+            </ul>
+          </article>
+          <article class="card">
+            <h3>路线 B：商业化独立游戏</h3>
+            <ul>
+              <li>做一个 10-20 分钟可试玩 Demo。</li>
+              <li>建立 Steam 或 itch.io 风格的商店页素材。</li>
+              <li>记录玩家反馈，按优先级迭代。</li>
+              <li>目标是证明游戏循环有吸引力。</li>
+            </ul>
+          </article>
+        </div>
+
+        <h3>3-6 月时间安排</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>月份</th>
+              <th>开源插件路线</th>
+              <th>商业独游路线</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>第 3 月</td>
+              <td>发布自己的插件 v0.1，写完整 README，找 3 个用户试用</td>
+              <td>完成核心循环，做 10 分钟试玩版本</td>
+            </tr>
+            <tr>
+              <td>第 4 月</td>
+              <td>给其他插件提交文档、示例或小 bugfix PR</td>
+              <td>加入音效、动画、教程、失败反馈、难度曲线</td>
+            </tr>
+            <tr>
+              <td>第 5 月</td>
+              <td>开始读 Godot 引擎 issue，尝试复现一个编辑器或文档问题</td>
+              <td>公开试玩，收集反馈，删掉无效系统，强化核心乐趣</td>
+            </tr>
+            <tr>
+              <td>第 6 月</td>
+              <td>提交 1 个 Godot docs PR 或小型 engine PR</td>
+              <td>发布 Demo 页面，准备宣传图、GIF、更新日志</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>真实协作要练的能力</h3>
+        <ul>
+          <li>写复现步骤：环境、Godot 版本、最小项目、期望行为、实际行为。</li>
+          <li>写 PR 描述：问题是什么、怎么修、有没有风险、怎么测试。</li>
+          <li>尊重维护者时间：小范围改动，避免顺手重构。</li>
+          <li>理解兼容性：插件要写清楚支持 Godot 4.2、4.3、4.4、4.5、4.6 的哪些版本。</li>
+          <li>会拒绝自己的冲动：开源贡献里「这个我顺便也改了」经常是 PR 变难合并的源头。</li>
+        </ul>
+      </section>
+
+      <section id="advanced">
+        <span class="phase">进阶方向：长期</span>
+        <h2>引擎源码修改、Vulkan 渲染优化</h2>
+        <p>
+          这部分不要太早开始。你至少应该完成一个 2D 游戏、一个插件，并能读懂 Godot 的基础 C++ 风格后，再进入源码路线。
+          否则很容易被构建系统、平台差异和渲染概念同时压住。
+        </p>
+
+        <h3>源码路线</h3>
+        <ol>
+          <li>能从源码编译 Godot。</li>
+          <li>理解 Godot 的模块目录、核心类型、ClassDB、Variant、Object、Node。</li>
+          <li>从小问题开始：编辑器 UI 文案、文档、assert、崩溃复现。</li>
+          <li>学会跑测试和格式检查。</li>
+          <li>提交一个只改一处行为的小 PR。</li>
+        </ol>
+
+        <h4>你需要补的基础</h4>
+        <ul>
+          <li>C++：RAII、指针/引用、模板、编译链接、调试器。</li>
+          <li>构建工具：SCons、编译参数、debug/release build。</li>
+          <li>Git：fork、branch、rebase、解决冲突、clean PR。</li>
+          <li>操作系统：文件系统、线程、内存、动态库。</li>
+        </ul>
+
+        <h3>渲染和 Vulkan 方向</h3>
+        <p>
+          Godot 4 的 Forward+ 和 Mobile 渲染器运行在 RenderingDevice 后端之上，而 RenderingDevice 可以使用 Vulkan、Direct3D 12 或 Metal 作为渲染驱动。
+          如果你的目标是渲染优化，推荐按这条顺序学：
+        </p>
+
+        <ol>
+          <li>先学图形学基础：坐标系、矩阵、相机、光照、材质、纹理、深度、透明排序。</li>
+          <li>再学 shader：Godot shader language、顶点/片元阶段、屏幕纹理、后处理。</li>
+          <li>再学性能分析：draw call、overdraw、GPU/CPU 瓶颈、Profiler、RenderDoc。</li>
+          <li>再读 Godot 渲染架构：Forward+、Mobile、Compatibility、RenderingDevice。</li>
+          <li>最后再碰 Vulkan 细节：同步、pipeline、descriptor、command buffer、memory barrier。</li>
+        </ol>
+
+        <div class="callout warning">
+          <strong>不要一上来就优化 Vulkan。</strong>
+          大多数 Godot 项目的性能问题先出在资源、场景结构、脚本、过量节点、过量 UI 更新、过量实例化。
+          你要先能用 Profiler 定位瓶颈，再决定是不是渲染层问题。
+        </div>
+      </section>
+
+      <section id="balatro-lab">
+        <h2>结合当前 balatro-2 项目练习</h2>
+        <p>
+          你当前这个项目非常适合作为 2D/UI/数据驱动练习。它已经有一个完整的卡牌循环：
+          牌堆、手牌、选牌、计分、Joker、商店、回合推进。下一步可以把它从「MVP 脚本原型」推进到「可维护游戏项目」。
+        </p>
+
+        <h3>当前结构理解</h3>
+        <pre><code>scenes/Main.tscn
+  -> scripts/game/Game.gd
+      -> scripts/cards/Deck.gd
+      -> scripts/cards/CardData.gd
+      -> scripts/game/ScoreManager.gd
+          -> scripts/poker/HandEvaluator.gd
+          -> scripts/jokers/JokerManager.gd
+              -> scripts/jokers/JokerData.gd</code></pre>
+
+        <h3>推荐练习任务</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>难度</th>
+              <th>任务</th>
+              <th>你会学到什么</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>基础</td>
+              <td>给每张牌增加 Tooltip，显示点数、花色、计分值</td>
+              <td>Control UI、鼠标事件、动态文本</td>
+            </tr>
+            <tr>
+              <td>基础</td>
+              <td>增加键盘操作：数字键选牌，Enter 出牌，Backspace 弃牌</td>
+              <td>InputMap、输入处理、可访问性</td>
+            </tr>
+            <tr>
+              <td>进阶</td>
+              <td>把 Joker 图鉴从硬编码迁移到 Resource 文件</td>
+              <td>数据驱动、资源管理、编辑器工作流</td>
+            </tr>
+            <tr>
+              <td>进阶</td>
+              <td>拆分 <code>Game.gd</code>：UI 渲染、回合逻辑、商店逻辑分别成模块</td>
+              <td>架构边界、信号、可维护性</td>
+            </tr>
+            <tr>
+              <td>进阶</td>
+              <td>做一个 Joker 编辑器插件</td>
+              <td>EditorPlugin、dock、Resource 编辑</td>
+            </tr>
+            <tr>
+              <td>实战</td>
+              <td>发布一个可试玩版本，附带截图、规则说明、已知问题</td>
+              <td>打包、发布、用户反馈</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>重构方向</h3>
+        <p>
+          当前 <code>Game.gd</code> 是主控制器，适合 MVP，但随着功能增加会膨胀。
+          当你继续开发时，可以逐步拆成：
+        </p>
+        <pre><code>scripts/game/
+  Game.gd
+  RunState.gd
+  RoundManager.gd
+  ScoreManager.gd
+  ShopManager.gd
+
+scripts/ui/
+  GameView.gd
+  HandView.gd
+  JokerView.gd
+  ShopView.gd
+
+scripts/data/
+  CardData.gd
+  JokerData.gd
+  RoundConfig.gd</code></pre>
+
+        <p>
+          拆分时不要一次性大重构。每次只移动一类职责，并保持游戏能运行。
+          例如先把 Joker 商店逻辑拆出去，再把 UI 渲染拆出去。
+        </p>
+      </section>
+
+      <section id="contribution">
+        <h2>开源贡献流程</h2>
+        <p>
+          开源贡献可以从文档、示例、插件、引擎问题四个台阶走。不要第一天就冲引擎大功能。
+          成熟贡献者的核心能力是：发现明确问题，给出最小修复，证明修复有效。
+        </p>
+
+        <h3>贡献台阶</h3>
+        <ol>
+          <li>文档修复：错别字、过期截图、缺少说明。</li>
+          <li>示例补充：给插件或项目加 demo scene。</li>
+          <li>小 bugfix：空引用、边界条件、版本兼容。</li>
+          <li>功能增强：维护者认可的问题，带讨论和设计说明。</li>
+          <li>引擎 PR：可复现、影响范围小、符合贡献规范。</li>
+        </ol>
+
+        <h3>Issue 模板</h3>
+        <pre><code>标题：
+[Godot 4.6] Editor dock does not refresh after disabling plugin
+
+环境：
+- Godot version:
+- OS:
+- GPU:
+- Plugin version:
+
+复现步骤：
+1. Open the attached minimal project.
+2. Enable the plugin.
+3. Disable the plugin.
+4. Re-enable it.
+
+期望行为：
+The dock appears once and refreshes its content.
+
+实际行为：
+The dock appears twice, and the old instance remains stale.
+
+附件：
+- Minimal reproduction project
+- Screenshot or short video</code></pre>
+
+        <h3>PR 描述模板</h3>
+        <pre><code>## What this changes
+Fixes duplicated plugin dock when the plugin is toggled multiple times.
+
+## Why
+The plugin created a new dock every time `_enter_tree()` ran, but did not remove the previous instance in `_exit_tree()`.
+
+## Testing
+- Enabled and disabled the plugin 10 times.
+- Opened a fresh project and confirmed the dock appears once.
+- Verified no errors in the Output panel.
+
+## Risk
+Low. The change only affects plugin cleanup.</code></pre>
+
+        <h3>Code review 礼仪</h3>
+        <ul>
+          <li>不要催合并。维护者通常是志愿者或有大量上下文的人。</li>
+          <li>被要求修改时，先确认理解，再改代码。</li>
+          <li>避免把 review 变成辩论。用复现、测试和文档说话。</li>
+          <li>PR 变大时，主动拆分。</li>
+          <li>合并后写一条总结，感谢 reviewer，并记录到自己的贡献日志。</li>
+        </ul>
+      </section>
+
+      <section id="portfolio">
+        <h2>作品集标准</h2>
+        <p>
+          如果目标是「开源贡献者」或「能做商业化独游」，作品集比简历更重要。
+          作品集不只是游戏截图，而是展示你能完成、维护、解释一个项目。
+        </p>
+
+        <h3>一个合格 Godot 作品集应包含</h3>
+        <ul>
+          <li>一个完整 2D 游戏：可下载、可运行、有截图、有 README。</li>
+          <li>一个 Godot 插件：可安装、有示例、有版本说明。</li>
+          <li>3 篇技术文章：例如牌型计算、插件开发、Resource 数据驱动。</li>
+          <li>3 个开源 PR：可以是文档、bugfix、示例，不要求很大。</li>
+          <li>一个贡献日志：记录你每周做了什么。</li>
+        </ul>
+
+        <h3>README 最小结构</h3>
+        <pre><code># Project Name
+
+## Overview
+One paragraph explaining what this project is.
+
+## Screenshots
+Add 2-4 images or GIFs.
+
+## Controls
+Keyboard, mouse, controller if supported.
+
+## Features
+- Feature 1
+- Feature 2
+- Feature 3
+
+## How to Run
+Godot version, main scene, export instructions.
+
+## Development Notes
+Architecture, important scripts, known limitations.
+
+## License
+Code license and asset licenses.</code></pre>
+      </section>
+
+      <section id="checklists">
+        <h2>验收清单</h2>
+
+        <h3>基础阶段毕业</h3>
+        <ul class="task-list two-col">
+          <li>能创建 Godot 项目并设置主场景。</li>
+          <li>能解释节点、场景、脚本、资源的关系。</li>
+          <li>能写 GDScript 移动、碰撞、信号、UI 更新。</li>
+          <li>能完成官方 2D 入门游戏。</li>
+          <li>能独立做一个微型 2D 游戏。</li>
+          <li>能用 Git 管理项目。</li>
+        </ul>
+
+        <h3>进阶阶段毕业</h3>
+        <ul class="task-list two-col">
+          <li>完成一个有开始、游玩、结算流程的 2D 游戏。</li>
+          <li>能导出 Windows 可执行版本。</li>
+          <li>能使用 Resource 做数据驱动。</li>
+          <li>能拆分 UI、规则、数据职责。</li>
+          <li>能写一个可启用的 Godot 编辑器插件。</li>
+          <li>能写清楚插件安装和使用文档。</li>
+        </ul>
+
+        <h3>实战阶段毕业</h3>
+        <ul class="task-list two-col">
+          <li>维护一个公开仓库。</li>
+          <li>至少一次公开发布试玩或插件版本。</li>
+          <li>能写最小复现项目。</li>
+          <li>至少提交 3 个有效开源 PR。</li>
+          <li>能接受 review 并迭代。</li>
+          <li>能读懂部分 Godot 源码或大型插件源码。</li>
+        </ul>
+      </section>
+
+      <section id="resources">
+        <h2>官方资源</h2>
+        <p>建议优先看稳定版文档。Godot 文档有 latest 分支，但 latest 可能包含尚未进入稳定版的内容。</p>
+
+        <ul class="source-list">
+          <li><a href="https://docs.godotengine.org/">Godot Docs 4.6 branch</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/getting_started/introduction/index.html">Getting Started / Introduction</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/getting_started/step_by_step/">Step by step</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/getting_started/first_2d_game/">Your first 2D game</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/tutorials/2d/index.html">2D tutorials</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/tutorials/plugins/editor/index.html">Editor plugins</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/tutorials/plugins/editor/making_plugins.html">Making plugins</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/engine_details/development/compiling/index.html">Building from source</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html">Overview of renderers</a></li>
+          <li><a href="https://docs.godotengine.org/en/stable/engine_details/architecture/internal_rendering_architecture.html">Internal rendering architecture</a></li>
+          <li><a href="https://contributing.godotengine.org/en/latest/pull_requests/pr_workflow.html">Contributing to Godot: pull request workflow</a></li>
+          <li><a href="https://github.com/godotengine/godot">Godot engine repository</a></li>
+          <li><a href="https://github.com/godotengine/godot-docs">Godot documentation repository</a></li>
+        </ul>
+
+        <h3>最后的路线建议</h3>
+        <p>
+          先把你当前的 <code>balatro-2</code> 做成一个完成度更高的 2D 原型，再从里面抽一个工具做插件。
+          例如「Joker 数据编辑器」就是很好的桥梁：它来自真实项目需求，又能训练编辑器插件开发，
+          之后还可以开源给其他卡牌游戏开发者使用。
+        </p>
+      </section>
+
+      <footer>
+        版本：2026-06-02。建议按 Godot 4.6 稳定版文档学习，并在每个阶段保留可运行成果。
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

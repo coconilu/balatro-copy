@@ -5,7 +5,7 @@ const HandEvaluatorScript := preload("res://scripts/poker/HandEvaluator.gd")
 const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
 
 
-static func calculate_hand_score(cards: Array, jokers: Array = []) -> Dictionary:
+static func calculate_hand_score(cards: Array, jokers: Array = [], context: Dictionary = {}) -> Dictionary:
 	var hand_result := HandEvaluatorScript.evaluate(cards)
 	var card_chips := 0
 	for card in cards:
@@ -25,5 +25,5 @@ static func calculate_hand_score(cards: Array, jokers: Array = []) -> Dictionary
 	}
 
 	if not jokers.is_empty():
-		result = JokerManagerScript.apply_jokers(result, cards, jokers)
+		result = JokerManagerScript.apply_jokers(result, cards, jokers, context)
 	return result

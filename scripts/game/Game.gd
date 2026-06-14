@@ -6,6 +6,9 @@ const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
 
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
+const SHOP_REFRESH_COST := 2
+
+enum GamePhase { ROUND, SHOP, GAME_OVER, COMPLETE }
 
 var round_label: Label
 var score_label: Label
@@ -33,6 +36,7 @@ var shop_panel: VBoxContainer
 var play_button: Button
 var discard_button: Button
 var next_round_button: Button
+var refresh_shop_button: Button
 var new_run_button: Button
 
 var deck := DeckScript.new()
@@ -45,11 +49,11 @@ var max_rounds := 8
 var hands_left := 4
 var discards_left := 3
 var money := 0
-var in_round := false
-var round_won := false
+var game_phase := GamePhase.ROUND
 var owned_jokers: Array = []
 var shop_offers: Array = []
 var last_score_result := {}
+var discard_bonus_mult := 0
 
 
 func _ready() -> void:
@@ -276,8 +280,13 @@ func _create_action_buttons() -> void:
 	discard_button.pressed.connect(_on_discard_pressed)
 	action_container.add_child(discard_button)
 
+	refresh_shop_button = Button.new()
+	refresh_shop_button.text = "刷新商品 $%d" % SHOP_REFRESH_COST
+	refresh_shop_button.pressed.connect(_on_refresh_shop_pressed)
+	shop_view.add_child(refresh_shop_button)
+
 	next_round_button = Button.new()
-	next_round_button.text = "进入下一关"
+	next_round_button.text = "跳过商店 / 下一关"
 	next_round_button.pressed.connect(_advance_to_next_round)
 	shop_view.add_child(next_round_button)
 
@@ -386,9 +395,11 @@ func _set_status(text: String) -> void:
 func _start_new_run() -> void:
 	round_number = 1
 	money = 4
+	game_phase = GamePhase.ROUND
 	owned_jokers.clear()
 	shop_offers.clear()
 	last_score_result.clear()
+	discard_bonus_mult = 0
 	target_score = _target_for_round(round_number)
 	_start_round()
 
@@ -398,8 +409,8 @@ func _start_round() -> void:
 	target_score = _target_for_round(round_number)
 	hands_left = 4
 	discards_left = 3
-	round_won = false
-	in_round = true
+	game_phase = GamePhase.ROUND
+	discard_bonus_mult = 0
 	shop_panel.visible = false
 	shop_offers.clear()
 	deck.reset_standard()
@@ -430,11 +441,13 @@ func _refresh_ui() -> void:
 	progress_bar.value = clamp(current_score, 0, target_score)
 	_update_preview()
 	_update_last_score()
-	play_button.disabled = not in_round or selected_indices.is_empty()
-	discard_button.disabled = not in_round or selected_indices.is_empty() or discards_left <= 0
-	next_round_button.visible = round_won
-	play_view.visible = not round_won
-	shop_view.visible = round_won
+	play_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty()
+	discard_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty() or discards_left <= 0
+	next_round_button.visible = game_phase == GamePhase.SHOP
+	refresh_shop_button.visible = game_phase == GamePhase.SHOP
+	refresh_shop_button.disabled = money < SHOP_REFRESH_COST
+	play_view.visible = game_phase != GamePhase.SHOP
+	shop_view.visible = game_phase == GamePhase.SHOP
 	_render_hand()
 	_render_jokers()
 	_render_shop()
@@ -449,6 +462,7 @@ func _render_hand() -> void:
 		card.text = _card_face_text(card_data)
 		card.toggle_mode = true
 		card.button_pressed = selected_indices.has(index)
+		card.disabled = game_phase != GamePhase.ROUND
 		card.custom_minimum_size = card_size
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -493,8 +507,8 @@ func _render_jokers() -> void:
 
 func _render_shop() -> void:
 	_clear_children(shop_panel)
-	shop_panel.visible = round_won
-	if not round_won:
+	shop_panel.visible = game_phase == GamePhase.SHOP
+	if game_phase != GamePhase.SHOP:
 		return
 
 	var title := Label.new()
@@ -503,6 +517,14 @@ func _render_shop() -> void:
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
 	shop_panel.add_child(title)
+
+	if shop_offers.is_empty():
+		var empty := Label.new()
+		empty.text = "商店暂无新小丑牌，可以直接进入下一关。"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", Color(0.90, 0.94, 0.86))
+		shop_panel.add_child(empty)
+		return
 
 	for index in range(shop_offers.size()):
 		var joker = shop_offers[index]
@@ -526,7 +548,7 @@ func _render_shop() -> void:
 
 
 func _on_card_pressed(index: int) -> void:
-	if not in_round:
+	if game_phase != GamePhase.ROUND:
 		return
 	if selected_indices.has(index):
 		selected_indices.erase(index)
@@ -561,10 +583,11 @@ func _on_play_pressed() -> void:
 	if selected_indices.is_empty():
 		return
 	var played := _selected_cards()
-	var score_result := ScoreManagerScript.calculate_hand_score(played, owned_jokers)
+	var score_result := ScoreManagerScript.calculate_hand_score(played, owned_jokers, _score_context())
 	current_score += int(score_result["score"])
 	last_score_result = score_result
 	hands_left -= 1
+	discard_bonus_mult = 0
 	_remove_selected_cards()
 	_draw_to_hand_size()
 	var message := "%s：（%d 基础 + %d 牌面）x %s = %d" % [
@@ -590,7 +613,12 @@ func _on_discard_pressed() -> void:
 	_remove_selected_cards()
 	discards_left -= 1
 	_draw_to_hand_size()
-	_set_status("已弃掉选中的牌。")
+	var discard_result := JokerManagerScript.on_discard(owned_jokers)
+	discard_bonus_mult += int(discard_result["mult_bonus"])
+	var message := "已弃掉选中的牌。"
+	if not discard_result["messages"].is_empty():
+		message += " " + ", ".join(discard_result["messages"])
+	_set_status(message)
 	_refresh_ui()
 
 
@@ -599,6 +627,14 @@ func _selected_cards() -> Array:
 	for index in selected_indices:
 		played.append(hand[index])
 	return played
+
+
+func _score_context() -> Dictionary:
+	return {
+		"is_first_hand": hands_left == 4,
+		"is_last_hand": hands_left == 1,
+		"discard_bonus_mult": discard_bonus_mult,
+	}
 
 
 func _card_chip_total(cards: Array) -> int:
@@ -617,28 +653,27 @@ func _remove_selected_cards() -> void:
 
 
 func _end_round(won: bool) -> void:
-	in_round = false
 	if won:
-		round_won = true
 		var reward := 3 + hands_left
 		money += reward
 		var growth_messages := JokerManagerScript.on_round_won(owned_jokers)
 		shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
 		if round_number >= max_rounds:
-			round_won = false
+			game_phase = GamePhase.COMPLETE
 			_set_status("通关完成！你完成了全部 %d 关，剩余金币 $%d。" % [max_rounds, money])
 		else:
+			game_phase = GamePhase.SHOP
 			var message := "过关！获得 $%d。进入商店购买小丑牌，或直接下一关。" % reward
 			if not growth_messages.is_empty():
 				message += " " + ", ".join(growth_messages)
 			_set_status(message)
 	else:
-		round_won = false
+		game_phase = GamePhase.GAME_OVER
 		_set_status("本轮失败。点击重新开始再试一次。")
 
 
 func _advance_to_next_round() -> void:
-	if not round_won:
+	if game_phase != GamePhase.SHOP:
 		return
 	round_number += 1
 	_start_round()
@@ -664,6 +699,19 @@ func _on_buy_joker_pressed(index: int) -> void:
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
 	_set_status("已购买 %s。" % joker.title)
+	_refresh_ui()
+
+
+func _on_refresh_shop_pressed() -> void:
+	if game_phase != GamePhase.SHOP:
+		return
+	if money < SHOP_REFRESH_COST:
+		_set_status("金币不足，无法刷新商店。")
+		return
+
+	money -= SHOP_REFRESH_COST
+	shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
+	_set_status("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST)
 	_refresh_ui()
 
 
@@ -708,7 +756,7 @@ func _update_preview() -> void:
 		return
 
 	var selected := _selected_cards()
-	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers)
+	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers, _score_context())
 	chips_value_label.text = str(result["chips"])
 	mult_value_label.text = _format_number(float(result["mult"]))
 	hand_type_label.text = _hand_name_cn(result["hand_name"])

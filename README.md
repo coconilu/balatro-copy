@@ -8,6 +8,7 @@ Chinese design document and UI explanation: `docs/design_document_cn.md`.
 Art asset workflow: `docs/art_pipeline_cn.md`.
 Asset source shortlist: `docs/asset_sources_cn.md`.
 Asset credit ledger: `docs/asset_credits.md`.
+Playtest checklist: `docs/playtest_checklist_cn.md`.
 
 - 52-card deck with shuffle and draw.
 - 8-card hand.
@@ -28,22 +29,24 @@ Asset credit ledger: `docs/asset_credits.md`.
 - Round rewards grant money.
 - Shop appears after each cleared round.
 - Up to 5 jokers can be owned.
-- Six prototype jokers are implemented:
-  - Bonus Joker
-  - Multiplier Joker
-  - Pair Expert
-  - Flush Fever
-  - Heart Luck
-  - Growing Joker
+- Eight starter jokers are implemented:
+  - 红利小丑
+  - 倍率小丑
+  - 红心收藏家
+  - 偶数偏执
+  - 首手奖励
+  - 弃牌成瘾
+  - 高牌大师
+  - 冒险家
 
 ## How To Test
 
 1. Open the folder in Godot 4.6.
 2. Run the project. The main scene is `res://scenes/Main.tscn`.
 3. Select cards in the hand row.
-4. Use `Play Hand` to score or `Discard` to redraw.
+4. Use `出牌` to score or `弃牌` to redraw.
 5. Clear the target score to enter the shop.
-6. Buy jokers if you have enough money, then press `Next Round`.
+6. Buy jokers if you have enough money, refresh or skip the shop, then press `跳过商店 / 下一关`.
 
 ## Phase Commits
 

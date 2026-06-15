@@ -7,6 +7,23 @@ const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
 const SHOP_REFRESH_COST := 2
+const MAX_HAND_LEVEL := 5
+const HAND_LEVEL_CHIPS_STEP := 10
+const HAND_LEVEL_MULT_STEP := 1
+const UPGRADE_OFFER_COUNT := 1
+const JOKER_OFFER_COUNT := 2
+
+const UPGRADE_HAND_NAMES := [
+	"High Card",
+	"Pair",
+	"Two Pair",
+	"Three of a Kind",
+	"Straight",
+	"Flush",
+	"Full House",
+	"Four of a Kind",
+	"Straight Flush",
+]
 
 enum GamePhase { ROUND, SHOP, GAME_OVER, COMPLETE }
 
@@ -60,6 +77,9 @@ var game_phase := GamePhase.ROUND
 var owned_jokers: Array = []
 var shop_offers: Array = []
 var last_score_result := {}
+var last_round_summary := {}
+var round_joker_trigger_counts := {}
+var hand_levels := {}
 var discard_bonus_mult := 0
 var pending_discard_triggers: Array = []
 var last_triggered_joker_ids: Array = []
@@ -482,7 +502,7 @@ func _set_score_feedback(text: String, color: Color) -> void:
 
 func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void:
 	_set_score_feedback(
-		"%s  +%d" % [_hand_name_cn(score_result["hand_name"]), score_result["score"]],
+		"%s  +%d" % [_hand_label_with_level(score_result), score_result["score"]],
 		Color(0.98, 0.83, 0.38)
 	)
 	_render_score_steps(score_result)
@@ -504,6 +524,13 @@ func _set_triggered_jokers(triggers: Array) -> void:
 		var joker_id := str(trigger.get("id", ""))
 		if joker_id != "" and not last_triggered_joker_ids.has(joker_id):
 			last_triggered_joker_ids.append(joker_id)
+		if joker_id != "":
+			var entry: Dictionary = round_joker_trigger_counts.get(joker_id, {
+				"title": str(trigger.get("title", "")),
+				"count": 0,
+			})
+			entry["count"] = int(entry["count"]) + 1
+			round_joker_trigger_counts[joker_id] = entry
 
 
 func _render_score_steps(score_result: Dictionary) -> void:
@@ -513,7 +540,7 @@ func _render_score_steps(score_result: Dictionary) -> void:
 		return
 
 	score_steps_container.visible = true
-	score_steps_container.add_child(_make_score_step_label(_hand_name_cn(score_result["hand_name"]), Color(0.18, 0.14, 0.24), Color(0.54, 0.40, 0.74)))
+	score_steps_container.add_child(_make_score_step_label(_hand_label_with_level(score_result), Color(0.18, 0.14, 0.24), Color(0.54, 0.40, 0.74)))
 	score_steps_container.add_child(_make_score_step_label("筹码 %d" % score_result["chips"], Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78)))
 	score_steps_container.add_child(_make_score_step_label("倍率 %s" % _format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
 	score_steps_container.add_child(_make_score_step_label("+%d 分" % score_result["score"], Color(0.24, 0.18, 0.05), Color(0.80, 0.54, 0.08)))
@@ -570,11 +597,20 @@ func _start_new_run() -> void:
 	owned_jokers.clear()
 	shop_offers.clear()
 	last_score_result.clear()
+	last_round_summary.clear()
+	round_joker_trigger_counts.clear()
+	_reset_hand_levels()
 	discard_bonus_mult = 0
 	pending_discard_triggers.clear()
 	last_triggered_joker_ids.clear()
 	target_score = _target_for_round(round_number)
 	_start_round()
+
+
+func _reset_hand_levels() -> void:
+	hand_levels.clear()
+	for hand_name in UPGRADE_HAND_NAMES:
+		hand_levels[hand_name] = 1
 
 
 func _start_round() -> void:
@@ -586,6 +622,7 @@ func _start_round() -> void:
 	discard_bonus_mult = 0
 	pending_discard_triggers.clear()
 	last_triggered_joker_ids.clear()
+	round_joker_trigger_counts.clear()
 	shop_panel.visible = false
 	shop_offers.clear()
 	deck.reset_standard()
@@ -705,8 +742,8 @@ func _render_jokers() -> void:
 	for joker in owned_jokers:
 		var item := Label.new()
 		var triggered := last_triggered_joker_ids.has(joker.id)
-		item.text = "%s%s\n%s" % ["★ " if triggered else "", joker.title, joker.description]
-		item.custom_minimum_size = Vector2(160, 78)
+		item.text = "%s%s\n%s · %s\n%s" % ["★ " if triggered else "", joker.title, joker.rarity, _joker_type_label(joker.effect_type), joker.description]
+		item.custom_minimum_size = Vector2(170, 92)
 		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -715,6 +752,54 @@ func _render_jokers() -> void:
 		joker_container.add_child(item)
 		if triggered:
 			_pulse_control(item)
+
+
+func _generate_shop_offers() -> Array:
+	var offers: Array = []
+	var joker_candidates := JokerManagerScript.get_shop_offers(3, owned_jokers)
+	var joker_count: int = min(JOKER_OFFER_COUNT, joker_candidates.size())
+	for index in range(joker_count):
+		offers.append({
+			"kind": "joker",
+			"joker": joker_candidates[index],
+		})
+
+	var upgrade_offer := _make_random_upgrade_offer()
+	if not upgrade_offer.is_empty():
+		offers.append(upgrade_offer)
+	elif joker_candidates.size() > joker_count:
+		offers.append({
+			"kind": "joker",
+			"joker": joker_candidates[joker_count],
+		})
+
+	offers.shuffle()
+	return offers
+
+
+func _make_random_upgrade_offer() -> Dictionary:
+	var candidates: Array[String] = []
+	for hand_name in UPGRADE_HAND_NAMES:
+		if int(hand_levels.get(hand_name, 1)) < MAX_HAND_LEVEL:
+			candidates.append(hand_name)
+	if candidates.is_empty():
+		return {}
+
+	var hand_name: String = candidates.pick_random()
+	var current_level := int(hand_levels.get(hand_name, 1))
+	var next_level := current_level + 1
+	return {
+		"kind": "upgrade",
+		"hand_name": hand_name,
+		"title": "升级 %s" % _hand_name_cn(hand_name),
+		"description": "升至 Lv.%d：该牌型永久 +%d 筹码、+%d 倍率。" % [next_level, HAND_LEVEL_CHIPS_STEP, HAND_LEVEL_MULT_STEP],
+		"price": _upgrade_price(hand_name),
+		"effect_type": "upgrade",
+	}
+
+
+func _upgrade_price(hand_name: String) -> int:
+	return 3 + int(hand_levels.get(hand_name, 1)) * 2
 
 
 func _render_shop() -> void:
@@ -736,6 +821,9 @@ func _render_shop() -> void:
 	hint.add_theme_color_override("font_color", Color(0.72, 0.78, 0.72))
 	shop_panel.add_child(hint)
 
+	if not last_round_summary.is_empty():
+		shop_panel.add_child(_make_round_summary_panel())
+
 	if shop_offers.is_empty():
 		var empty := Label.new()
 		empty.text = "商店暂无新小丑牌，可以直接进入下一关。"
@@ -752,14 +840,53 @@ func _render_shop() -> void:
 	shop_panel.add_child(offers_grid)
 
 	for index in range(shop_offers.size()):
-		var joker = shop_offers[index]
-		offers_grid.add_child(_make_shop_offer_card(index, joker))
+		var offer: Dictionary = shop_offers[index]
+		offers_grid.add_child(_make_shop_offer_card(index, offer))
 
 
-func _make_shop_offer_card(index: int, joker) -> PanelContainer:
-	var can_buy: bool = money >= joker.price and owned_jokers.size() < JokerManagerScript.MAX_JOKERS
+func _make_round_summary_panel() -> PanelContainer:
+	var panel := _make_panel(Vector2(0, 96), Color(0.07, 0.12, 0.13))
+	var body := GridContainer.new()
+	body.columns = 4
+	body.add_theme_constant_override("h_separation", 10)
+	body.add_theme_constant_override("v_separation", 6)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(body)
+
+	body.add_child(_make_summary_stat("本关得分", "%d/%d" % [last_round_summary.get("score", 0), last_round_summary.get("target", 0)], Color(0.98, 0.83, 0.38)))
+	body.add_child(_make_summary_stat("奖励", "$%d" % last_round_summary.get("reward", 0), Color(1.0, 0.64, 0.04)))
+	body.add_child(_make_summary_stat("高频小丑", str(last_round_summary.get("top_joker", "无")), Color(0.86, 0.70, 1.0)))
+	body.add_child(_make_summary_stat("下一关", "%d 分" % last_round_summary.get("next_target", 0), Color(0.58, 0.78, 1.0)))
+	return panel
+
+
+func _make_summary_stat(title: String, value: String, color: Color) -> PanelContainer:
+	var panel := _make_panel(Vector2(130, 60), Color(0.08, 0.15, 0.15))
+	var body := VBoxContainer.new()
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 2)
+	panel.add_child(body)
+
+	var title_label := Label.new()
+	title_label.text = title
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 14)
+	title_label.add_theme_color_override("font_color", Color(0.82, 0.86, 0.80))
+	body.add_child(title_label)
+
+	var value_label := Label.new()
+	value_label.text = value
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value_label.add_theme_font_size_override("font_size", 18)
+	value_label.add_theme_color_override("font_color", color)
+	body.add_child(value_label)
+	return panel
+
+
+func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
+	var can_buy: bool = _can_buy_offer(offer)
 	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
-	var border_color: Color = _joker_type_color(joker.effect_type)
+	var border_color: Color = _offer_type_color(offer)
 	var card := _make_panel(Vector2(220, 176), bg_color)
 	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -770,7 +897,7 @@ func _make_shop_offer_card(index: int, joker) -> PanelContainer:
 	card.add_child(body)
 
 	var tag := Label.new()
-	tag.text = _joker_type_label(joker.effect_type)
+	tag.text = _offer_type_label(offer)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 14)
 	tag.add_theme_color_override("font_color", Color(0.96, 0.94, 0.86))
@@ -778,14 +905,14 @@ func _make_shop_offer_card(index: int, joker) -> PanelContainer:
 	body.add_child(tag)
 
 	var title := Label.new()
-	title.text = joker.title
+	title.text = _offer_title(offer)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 21)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
 	body.add_child(title)
 
 	var description := Label.new()
-	description.text = joker.description
+	description.text = _offer_description(offer)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.add_theme_color_override("font_color", Color(0.88, 0.92, 0.86))
 	description.custom_minimum_size = Vector2(0, 48)
@@ -798,7 +925,7 @@ func _make_shop_offer_card(index: int, joker) -> PanelContainer:
 	body.add_child(footer)
 
 	var price := Label.new()
-	price.text = "$%d" % joker.price
+	price.text = "$%d" % _offer_price(offer)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price.custom_minimum_size = Vector2(48, 36)
@@ -808,14 +935,60 @@ func _make_shop_offer_card(index: int, joker) -> PanelContainer:
 	footer.add_child(price)
 
 	var buy := Button.new()
-	buy.text = "买入" if can_buy else _shop_block_reason(joker)
+	buy.text = "买入" if can_buy else _shop_block_reason(offer)
 	buy.disabled = not can_buy
 	buy.custom_minimum_size = Vector2(96, 36)
-	buy.tooltip_text = "购买 %s" % joker.title if can_buy else _shop_block_reason(joker)
-	buy.pressed.connect(_on_buy_joker_pressed.bind(index))
+	buy.tooltip_text = "购买 %s" % _offer_title(offer) if can_buy else _shop_block_reason(offer)
+	buy.pressed.connect(_on_buy_shop_offer_pressed.bind(index))
 	footer.add_child(buy)
 
 	return card
+
+
+func _offer_title(offer: Dictionary) -> String:
+	if offer.get("kind", "") == "joker":
+		return offer["joker"].title
+	return str(offer.get("title", "未知商品"))
+
+
+func _offer_description(offer: Dictionary) -> String:
+	if offer.get("kind", "") == "joker":
+		return offer["joker"].description
+	return str(offer.get("description", ""))
+
+
+func _offer_price(offer: Dictionary) -> int:
+	if offer.get("kind", "") == "joker":
+		return int(offer["joker"].price)
+	return int(offer.get("price", 0))
+
+
+func _offer_type_label(offer: Dictionary) -> String:
+	if offer.get("kind", "") == "upgrade":
+		return "牌型升级"
+	if offer.get("kind", "") == "joker":
+		var joker = offer["joker"]
+		return "%s · %s" % [joker.rarity, _joker_type_label(joker.effect_type)]
+	return "特殊"
+
+
+func _offer_type_color(offer: Dictionary) -> Color:
+	if offer.get("kind", "") == "upgrade":
+		return Color(0.18, 0.70, 0.46)
+	if offer.get("kind", "") == "joker":
+		return _joker_type_color(offer["joker"].effect_type)
+	return Color(0.42, 0.58, 0.48)
+
+
+func _can_buy_offer(offer: Dictionary) -> bool:
+	if money < _offer_price(offer):
+		return false
+	if offer.get("kind", "") == "joker":
+		return owned_jokers.size() < JokerManagerScript.MAX_JOKERS
+	if offer.get("kind", "") == "upgrade":
+		var hand_name := str(offer.get("hand_name", ""))
+		return int(hand_levels.get(hand_name, 1)) < MAX_HAND_LEVEL
+	return false
 
 
 func _joker_type_label(effect_type: String) -> String:
@@ -846,11 +1019,13 @@ func _joker_type_color(effect_type: String) -> Color:
 			return Color(0.42, 0.58, 0.48)
 
 
-func _shop_block_reason(joker) -> String:
-	if owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
-		return "槽位满"
-	if money < joker.price:
+func _shop_block_reason(offer: Dictionary) -> String:
+	if money < _offer_price(offer):
 		return "金币不足"
+	if offer.get("kind", "") == "joker" and owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
+		return "槽位满"
+	if offer.get("kind", "") == "upgrade":
+		return "已满级"
 	return "不可买"
 
 
@@ -880,7 +1055,7 @@ func _on_play_pressed() -> void:
 	_remove_selected_cards()
 	_draw_to_hand_size()
 	var message := "%s：筹码 %d x 倍率 %s = +%d，本关累计 %d/%d" % [
-		_hand_name_cn(score_result["hand_name"]),
+		_hand_label_with_level(score_result),
 		score_result["chips"],
 		_format_number(float(score_result["mult"])),
 		score_result["score"],
@@ -931,6 +1106,7 @@ func _score_context() -> Dictionary:
 		"is_last_hand": hands_left == 1,
 		"discard_bonus_mult": discard_bonus_mult,
 		"discard_bonus_triggers": pending_discard_triggers,
+		"hand_levels": hand_levels,
 	}
 
 
@@ -954,7 +1130,14 @@ func _end_round(won: bool) -> void:
 		var reward := 3 + hands_left
 		money += reward
 		var growth_messages := JokerManagerScript.on_round_won(owned_jokers)
-		shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
+		last_round_summary = {
+			"score": current_score,
+			"target": target_score,
+			"reward": reward,
+			"top_joker": _top_triggered_joker_label(),
+			"next_target": _target_for_round(min(round_number + 1, max_rounds)),
+		}
+		shop_offers = _generate_shop_offers()
 		if round_number >= max_rounds:
 			game_phase = GamePhase.COMPLETE
 			_set_score_feedback("通关完成", Color(0.52, 1.0, 0.62))
@@ -967,6 +1150,13 @@ func _end_round(won: bool) -> void:
 			_set_score_feedback("过关  +$%d" % reward, Color(0.52, 1.0, 0.62))
 			_set_status(message)
 	else:
+		last_round_summary = {
+			"score": current_score,
+			"target": target_score,
+			"reward": 0,
+			"top_joker": _top_triggered_joker_label(),
+			"next_target": target_score,
+		}
 		game_phase = GamePhase.GAME_OVER
 		_set_score_feedback("挑战失败", Color(1.0, 0.32, 0.28))
 		_set_status("本轮失败。点击重新开始再试一次。")
@@ -983,23 +1173,49 @@ func _target_for_round(value: int) -> int:
 	return int(round(300.0 * pow(1.55, value - 1)))
 
 
-func _on_buy_joker_pressed(index: int) -> void:
+func _top_triggered_joker_label() -> String:
+	var best_title := "无"
+	var best_count := 0
+	for entry in round_joker_trigger_counts.values():
+		var count := int(entry.get("count", 0))
+		if count > best_count:
+			best_count = count
+			best_title = "%s x%d" % [entry.get("title", "小丑牌"), count]
+	return best_title
+
+
+func _on_buy_shop_offer_pressed(index: int) -> void:
 	if index < 0 or index >= shop_offers.size():
 		return
-	if owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
-		_set_status("小丑牌槽位已满。")
+	var offer: Dictionary = shop_offers[index]
+	if not _can_buy_offer(offer):
+		_set_status("无法购买：%s。" % _shop_block_reason(offer))
 		return
 
-	var joker = shop_offers[index]
-	if money < joker.price:
-		_set_status("金币不足，无法购买 %s。" % joker.title)
-		return
+	if offer.get("kind", "") == "joker":
+		_buy_joker_offer(index, offer)
+	elif offer.get("kind", "") == "upgrade":
+		_buy_upgrade_offer(index, offer)
 
-	money -= joker.price
+
+func _buy_joker_offer(index: int, offer: Dictionary) -> void:
+	var joker = offer["joker"]
+	money -= _offer_price(offer)
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
 	_set_score_feedback("购买：%s" % joker.title, Color(0.98, 0.83, 0.38))
 	_set_status("已购买 %s。" % joker.title)
+	_refresh_ui()
+
+
+func _buy_upgrade_offer(index: int, offer: Dictionary) -> void:
+	var hand_name := str(offer.get("hand_name", ""))
+	var next_level := int(hand_levels.get(hand_name, 1)) + 1
+	money -= _offer_price(offer)
+	hand_levels[hand_name] = min(next_level, MAX_HAND_LEVEL)
+	shop_offers.remove_at(index)
+	_set_score_feedback("%s Lv.%d" % [_hand_name_cn(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
+	_set_status("已升级 %s 至 Lv.%d。该牌型永久 +%d 筹码、+%d 倍率。" % [_hand_name_cn(hand_name), hand_levels[hand_name], HAND_LEVEL_CHIPS_STEP, HAND_LEVEL_MULT_STEP])
 	_refresh_ui()
 
 
@@ -1011,7 +1227,7 @@ func _on_refresh_shop_pressed() -> void:
 		return
 
 	money -= SHOP_REFRESH_COST
-	shop_offers = JokerManagerScript.get_shop_offers(3, owned_jokers)
+	shop_offers = _generate_shop_offers()
 	_set_score_feedback("商店刷新", Color(0.98, 0.83, 0.38))
 	_set_status("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST)
 	_refresh_ui()
@@ -1049,6 +1265,14 @@ func _hand_name_cn(hand_name: String) -> String:
 			return hand_name
 
 
+func _hand_label_with_level(score_result: Dictionary) -> String:
+	var hand_name := str(score_result.get("hand_name", "No Hand"))
+	var level := int(score_result.get("hand_level", hand_levels.get(hand_name, 1)))
+	if hand_name == "No Hand":
+		return _hand_name_cn(hand_name)
+	return "%s Lv.%d" % [_hand_name_cn(hand_name), level]
+
+
 func _update_preview() -> void:
 	if selected_indices.is_empty():
 		preview_label.text = "本手预览：未选择"
@@ -1061,9 +1285,9 @@ func _update_preview() -> void:
 	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers, _score_context())
 	chips_value_label.text = str(result["chips"])
 	mult_value_label.text = _format_number(float(result["mult"]))
-	hand_type_label.text = _hand_name_cn(result["hand_name"])
+	hand_type_label.text = _hand_label_with_level(result)
 	preview_label.text = "本手预览：%s\n筹码 %d x 倍率 %s = %d" % [
-		_hand_name_cn(result["hand_name"]),
+		_hand_label_with_level(result),
 		result["chips"],
 		_format_number(float(result["mult"])),
 		result["score"],
@@ -1076,7 +1300,7 @@ func _update_last_score() -> void:
 		return
 
 	last_score_label.text = "上次出牌：%s\n基础 %d + 牌面 %d，最终筹码 %d x 倍率 %s = %d" % [
-		_hand_name_cn(last_score_result["hand_name"]),
+		_hand_label_with_level(last_score_result),
 		last_score_result["base_chips"],
 		last_score_result["card_chips"],
 		last_score_result["chips"],

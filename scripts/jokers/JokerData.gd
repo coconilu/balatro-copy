@@ -5,6 +5,7 @@ var id := ""
 var title := ""
 var description := ""
 var price := 3
+var rarity := "普通"
 var effect_type := ""
 var hand_name := ""
 var suit := -1
@@ -21,6 +22,7 @@ static func catalog() -> Array:
 			"title": "红利小丑",
 			"description": "每次出牌 +30 筹码。",
 			"price": 3,
+			"rarity": "普通",
 			"effect_type": "flat_chips",
 			"chips": 30,
 		}),
@@ -29,6 +31,7 @@ static func catalog() -> Array:
 			"title": "倍率小丑",
 			"description": "每次出牌 +4 倍率。",
 			"price": 4,
+			"rarity": "普通",
 			"effect_type": "flat_mult",
 			"mult": 4,
 		}),
@@ -37,6 +40,7 @@ static func catalog() -> Array:
 			"title": "红心收藏家",
 			"description": "每张红心 +8 筹码。",
 			"price": 5,
+			"rarity": "进阶",
 			"effect_type": "suit_chips",
 			"suit": 0,
 			"chips": 8,
@@ -46,6 +50,7 @@ static func catalog() -> Array:
 			"title": "偶数偏执",
 			"description": "每张偶数牌 +2 倍率。",
 			"price": 5,
+			"rarity": "进阶",
 			"effect_type": "even_rank_mult",
 			"mult": 2,
 		}),
@@ -54,6 +59,7 @@ static func catalog() -> Array:
 			"title": "首手奖励",
 			"description": "本关第一次出牌 +50 筹码。",
 			"price": 5,
+			"rarity": "进阶",
 			"effect_type": "first_hand_chips",
 			"chips": 50,
 		}),
@@ -62,6 +68,7 @@ static func catalog() -> Array:
 			"title": "弃牌成瘾",
 			"description": "每次弃牌后，下一手 +3 倍率。",
 			"price": 4,
+			"rarity": "普通",
 			"effect_type": "discard_next_mult",
 			"mult": 3,
 		}),
@@ -70,6 +77,7 @@ static func catalog() -> Array:
 			"title": "高牌大师",
 			"description": "高牌牌型额外 +60 筹码。",
 			"price": 6,
+			"rarity": "稀有",
 			"effect_type": "hand_chips",
 			"hand_name": "High Card",
 			"chips": 60,
@@ -79,6 +87,7 @@ static func catalog() -> Array:
 			"title": "冒险家",
 			"description": "若只剩最后一次出牌，+6 倍率。",
 			"price": 5,
+			"rarity": "进阶",
 			"effect_type": "last_hand_mult",
 			"mult": 6,
 		}),
@@ -92,6 +101,7 @@ static func _from_config(config: Dictionary):
 	joker.title = config.get("title", "")
 	joker.description = config.get("description", "")
 	joker.price = config.get("price", 3)
+	joker.rarity = config.get("rarity", "普通")
 	joker.effect_type = config.get("effect_type", "")
 	joker.hand_name = config.get("hand_name", "")
 	joker.suit = config.get("suit", -1)

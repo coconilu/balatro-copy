@@ -12,10 +12,19 @@ static func calculate_hand_score(cards: Array, jokers: Array = [], context: Dict
 		card_chips += card.score_value()
 
 	var base_chips := int(hand_result["chips"])
-	var mult := float(int(hand_result["mult"]))
+	var base_mult := int(hand_result["mult"])
+	var hand_levels: Dictionary = context.get("hand_levels", {})
+	var hand_level := int(hand_levels.get(hand_result["name"], 1))
+	var level_bonus_chips: int = max(hand_level - 1, 0) * 10
+	var level_bonus_mult: int = max(hand_level - 1, 0)
+	base_chips += level_bonus_chips
+	var mult := float(base_mult + level_bonus_mult)
 	var total_chips := base_chips + card_chips
 	var result := {
 		"hand_name": hand_result["name"],
+		"hand_level": hand_level,
+		"level_bonus_chips": level_bonus_chips,
+		"level_bonus_mult": level_bonus_mult,
 		"base_chips": base_chips,
 		"card_chips": card_chips,
 		"chips": total_chips,

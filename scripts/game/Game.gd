@@ -12,6 +12,7 @@ const HAND_LEVEL_CHIPS_STEP := 10
 const HAND_LEVEL_MULT_STEP := 1
 const UPGRADE_OFFER_COUNT := 1
 const JOKER_OFFER_COUNT := 2
+const CARD_SELECTED_LIFT := 18
 
 const UPGRADE_HAND_NAMES := [
 	"High Card",
@@ -658,9 +659,12 @@ func _refresh_ui() -> void:
 	_update_phase_ui()
 	play_button.visible = game_phase == GamePhase.ROUND
 	play_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty()
+	play_button.tooltip_text = "打出当前选择" if not play_button.disabled else "先选择手牌"
 	discard_button.visible = game_phase == GamePhase.ROUND
 	discard_button.disabled = game_phase != GamePhase.ROUND or selected_indices.is_empty() or discards_left <= 0
+	discard_button.tooltip_text = "弃掉当前选择并补牌" if not discard_button.disabled else "先选择手牌，且需要有弃牌次数"
 	next_round_button.visible = game_phase == GamePhase.SHOP
+	next_round_button.tooltip_text = "保留金币，进入下一关"
 	refresh_shop_button.visible = game_phase == GamePhase.SHOP
 	refresh_shop_button.text = "刷新商品 $%d" % SHOP_REFRESH_COST
 	refresh_shop_button.disabled = money < SHOP_REFRESH_COST
@@ -704,24 +708,34 @@ func _render_hand() -> void:
 	var card_size := _responsive_card_size()
 	for index in range(hand.size()):
 		var card_data = hand[index]
+		var selected := selected_indices.has(index)
+		var slot := MarginContainer.new()
+		slot.custom_minimum_size = Vector2(card_size.x, card_size.y + CARD_SELECTED_LIFT)
+		slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slot.add_theme_constant_override("margin_top", 0 if selected else CARD_SELECTED_LIFT)
+		slot.add_theme_constant_override("margin_bottom", CARD_SELECTED_LIFT if selected else 0)
+
 		var card := Button.new()
 		card.text = _card_face_text(card_data)
 		card.toggle_mode = true
-		card.button_pressed = selected_indices.has(index)
+		card.button_pressed = selected
 		card.disabled = game_phase != GamePhase.ROUND
 		card.custom_minimum_size = card_size
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		card.tooltip_text = _card_tooltip_text(card_data)
 		card.add_theme_font_size_override("font_size", int(clamp(card_size.x * 0.26, 16.0, 26.0)))
-		card.add_theme_stylebox_override("normal", _card_style(card_data, selected_indices.has(index), false))
-		card.add_theme_stylebox_override("hover", _card_style(card_data, selected_indices.has(index), true))
+		card.add_theme_stylebox_override("normal", _card_style(card_data, selected, false))
+		card.add_theme_stylebox_override("hover", _card_style(card_data, selected, true))
 		card.add_theme_stylebox_override("pressed", _card_style(card_data, true, false))
 		card.add_theme_stylebox_override("focus", _card_style(card_data, true, true))
 		var text_color := Color(0.80, 0.05, 0.08) if card_data.is_red() else Color(0.04, 0.06, 0.08)
 		_apply_button_text_color(card, text_color)
 		card.pivot_offset = card_size * 0.5
 		card.pressed.connect(_on_card_pressed.bind(index))
-		hand_container.add_child(card)
+		slot.add_child(card)
+		hand_container.add_child(slot)
 
 
 func _render_jokers() -> void:
@@ -1027,11 +1041,27 @@ func _on_card_pressed(index: int) -> void:
 		return
 	if selected_indices.has(index):
 		selected_indices.erase(index)
+		_set_selection_status()
 	elif selected_indices.size() < MAX_PLAYED_CARDS:
 		selected_indices.append(index)
+		_set_selection_status()
 	else:
 		_set_status("最多只能选择 5 张牌。")
 	_refresh_ui()
+
+
+func _set_selection_status() -> void:
+	if selected_indices.is_empty():
+		_set_status("已清空选择。")
+		return
+
+	var result := ScoreManagerScript.calculate_hand_score(_selected_cards(), owned_jokers, _score_context())
+	_set_status("已选择 %d/%d：%s，预计 %d 分。" % [
+		selected_indices.size(),
+		MAX_PLAYED_CARDS,
+		_hand_label_with_level(result),
+		result["score"],
+	])
 
 
 func _on_play_pressed() -> void:
@@ -1312,6 +1342,14 @@ func _compact_card_text(card_data) -> String:
 	return "%s%s" % [CardData.rank_name(card_data.rank), _suit_symbol(card_data.suit)]
 
 
+func _card_tooltip_text(card_data) -> String:
+	return "%s%s：牌面筹码 %d" % [
+		_suit_name_cn(card_data.suit),
+		CardData.rank_name(card_data.rank),
+		card_data.score_value(),
+	]
+
+
 func _responsive_card_size() -> Vector2:
 	var available_width: float = max(hand_container.size.x, 760.0)
 	var gap_total: float = max(HAND_SIZE - 1, 0) * 8.0
@@ -1332,6 +1370,20 @@ func _suit_symbol(suit: int) -> String:
 			return "♠"
 		_:
 			return "?"
+
+
+func _suit_name_cn(suit: int) -> String:
+	match suit:
+		CardData.Suit.HEARTS:
+			return "红心"
+		CardData.Suit.DIAMONDS:
+			return "方块"
+		CardData.Suit.CLUBS:
+			return "梅花"
+		CardData.Suit.SPADES:
+			return "黑桃"
+		_:
+			return "未知花色"
 
 
 func _card_style(card_data, selected: bool, hover: bool) -> StyleBoxFlat:

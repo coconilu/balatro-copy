@@ -29,6 +29,8 @@ Playtest checklist: `docs/playtest_checklist_cn.md`.
 - Round rewards grant money.
 - Shop appears after each cleared round.
 - Up to 5 jokers can be owned.
+- Poker hand levels start at Lv.1 and can be upgraded in the shop.
+- Shop offers mix joker cards with hand upgrade cards.
 - Eight starter jokers are implemented:
   - 红利小丑
   - 倍率小丑
@@ -47,6 +49,14 @@ Playtest checklist: `docs/playtest_checklist_cn.md`.
 4. Use `出牌` to score or `弃牌` to redraw.
 5. Clear the target score to enter the shop.
 6. Buy jokers if you have enough money, refresh or skip the shop, then press `跳过商店 / 下一关`.
+
+## Smoke Test
+
+Run the automated gameplay smoke test with Godot 4.6:
+
+```powershell
+& 'E:\dev\game_studio\Godot_v4.6.3-stable_mono_win64\Godot_v4.6.3-stable_mono_win64_console.exe' --path 'E:\dev\game_studio\games\balatro-2' --headless --script 'res://tests/smoke_test.gd'
+```
 
 ## Phase Commits
 

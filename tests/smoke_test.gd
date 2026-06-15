@@ -17,6 +17,7 @@ func _run() -> void:
 	_expect(scene.game_phase == scene.GamePhase.ROUND, "starts in round phase")
 	_expect(scene.play_button.disabled, "play button disabled before selecting")
 	_expect(int(scene.hand_levels.get("Pair", 0)) == 1, "hand levels start at 1")
+	_expect(_count_nodes_of_class(scene, "ScrollContainer") == 0, "main HUD avoids scroll containers")
 
 	scene.selected_indices.clear()
 	scene.selected_indices.append(0)
@@ -76,3 +77,10 @@ func _find_offer_index(offers: Array, kind: String) -> int:
 func _expect(condition: bool, label: String) -> void:
 	if not condition:
 		failures.append(label)
+
+
+func _count_nodes_of_class(node: Node, wanted_class: String) -> int:
+	var count := 1 if node.is_class(wanted_class) else 0
+	for child in node.get_children():
+		count += _count_nodes_of_class(child, wanted_class)
+	return count

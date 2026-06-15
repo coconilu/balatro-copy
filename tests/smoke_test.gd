@@ -18,6 +18,8 @@ func _run() -> void:
 	_expect(scene.play_button.disabled, "play button disabled before selecting")
 	_expect(int(scene.hand_levels.get("Pair", 0)) == 1, "hand levels start at 1")
 	_expect(_count_nodes_of_class(scene, "ScrollContainer") == 0, "main HUD avoids scroll containers")
+	await _expect_score_panel_fits(scene, Vector2i(1600, 900), "score panel fits at desktop size")
+	await _expect_score_panel_fits(scene, Vector2i(1280, 720), "score panel fits at minimum size")
 
 	scene.selected_indices.clear()
 	scene.selected_indices.append(0)
@@ -84,3 +86,24 @@ func _count_nodes_of_class(node: Node, wanted_class: String) -> int:
 	for child in node.get_children():
 		count += _count_nodes_of_class(child, wanted_class)
 	return count
+
+
+func _controls_fit_inside(node: Node, container: Control) -> bool:
+	var bounds := container.get_global_rect().grow(1.0)
+	for child in node.get_children():
+		if child is Control and child.visible:
+			var child_control := child as Control
+			if not bounds.encloses(child_control.get_global_rect()):
+				return false
+		if not _controls_fit_inside(child, container):
+			return false
+	return true
+
+
+func _expect_score_panel_fits(scene, size: Vector2i, label: String) -> void:
+	root.size = size
+	scene.size = Vector2(size)
+	scene._refresh_ui()
+	await process_frame
+	await process_frame
+	_expect(_controls_fit_inside(scene.score_panel, scene.score_panel), label)

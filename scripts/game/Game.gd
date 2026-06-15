@@ -41,6 +41,7 @@ var chips_value_label: Label
 var mult_value_label: Label
 var hand_type_label: Label
 var progress_bar: ProgressBar
+var score_panel: PanelContainer
 var phase_label: Label
 var status_label: Label
 var score_feedback_label: Label
@@ -116,7 +117,7 @@ func _build_ui() -> void:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(root)
 
-	var score_panel := _make_panel(Vector2(300, 0), Color(0.10, 0.15, 0.13))
+	score_panel = _make_panel(Vector2(300, 0), Color(0.10, 0.15, 0.13))
 	score_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(score_panel)
 
@@ -285,27 +286,23 @@ func _build_score_panel(parent: VBoxContainer) -> void:
 	parent.add_child(_make_titled_value_tile("牌组信息", hand_type_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 52)))
 
 	var action_grid := GridContainer.new()
-	action_grid.columns = 2
-	action_grid.add_theme_constant_override("h_separation", 10)
+	action_grid.columns = 3
+	action_grid.add_theme_constant_override("h_separation", 8)
 	action_grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(action_grid)
 
-	hand_label = _make_value_label("4", 28, Color(0.22, 0.64, 1.0))
-	discard_label = _make_value_label("3", 28, Color(1.0, 0.25, 0.22))
-	round_label = _make_value_label("1/8", 24, Color(1.0, 0.62, 0.02))
-	deck_label = _make_value_label("52", 24, Color(0.94, 0.92, 0.74))
-	action_grid.add_child(_make_titled_value_tile("出牌", hand_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 56)))
-	action_grid.add_child(_make_titled_value_tile("弃牌", discard_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 56)))
-	action_grid.add_child(_make_titled_value_tile("底注", round_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 56)))
-	action_grid.add_child(_make_titled_value_tile("牌堆", deck_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(132, 56)))
-
-	money_label = _make_value_label("$0", 32, Color(1.0, 0.64, 0.04))
-	parent.add_child(_make_titled_value_tile("金钱", money_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(0, 52)))
-
-	selected_label = _make_stat_label("Selected 0/5")
-	selected_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	selected_label.visible = false
-	parent.add_child(selected_label)
+	hand_label = _make_value_label("4", 26, Color(0.22, 0.64, 1.0))
+	discard_label = _make_value_label("3", 26, Color(1.0, 0.25, 0.22))
+	round_label = _make_value_label("1/8", 22, Color(1.0, 0.62, 0.02))
+	deck_label = _make_value_label("52", 22, Color(0.94, 0.92, 0.74))
+	money_label = _make_value_label("$0", 26, Color(1.0, 0.64, 0.04))
+	selected_label = _make_value_label("0/5", 22, Color(0.90, 0.94, 0.86))
+	action_grid.add_child(_make_titled_value_tile("出牌", hand_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
+	action_grid.add_child(_make_titled_value_tile("弃牌", discard_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
+	action_grid.add_child(_make_titled_value_tile("底注", round_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
+	action_grid.add_child(_make_titled_value_tile("牌堆", deck_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
+	action_grid.add_child(_make_titled_value_tile("金钱", money_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
+	action_grid.add_child(_make_titled_value_tile("已选择", selected_label, Color(0.08, 0.15, 0.15), Color(0.18, 0.28, 0.30), Vector2(88, 52)))
 
 	progress_bar = ProgressBar.new()
 	progress_bar.min_value = 0
@@ -653,8 +650,7 @@ func _refresh_ui() -> void:
 	discard_label.text = str(discards_left)
 	money_label.text = "$%d" % money
 	deck_label.text = str(deck.remaining())
-	selected_label.text = "已选择 %d/%d" % [selected_indices.size(), MAX_PLAYED_CARDS]
-	selected_label.visible = true
+	selected_label.text = "%d/%d" % [selected_indices.size(), MAX_PLAYED_CARDS]
 	progress_bar.max_value = max(target_score, 1)
 	progress_bar.value = clamp(current_score, 0, target_score)
 	_update_preview()

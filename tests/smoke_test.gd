@@ -140,10 +140,12 @@ func _expect_shop_refresh_and_next_round(scene) -> void:
 	await process_frame
 	_expect(scene.money == 99 - scene.SHOP_REFRESH_COST, "refresh spends the configured cost")
 	_expect(scene.shop_offers.size() > 0, "refresh keeps shop stocked")
+	_expect(_node_text_contains(scene.shop_panel, "商店已刷新"), "shop event shows refresh feedback")
 	scene._advance_to_next_round()
 	await process_frame
 	_expect(scene.game_phase == scene.GamePhase.ROUND, "next round returns to round phase")
 	_expect(scene.round_number == 2, "next round increments round number")
+	_expect(scene.target_score == 450, "round 2 target uses tuned target curve")
 	_expect(_hand_is_sorted(scene.hand), "hand stays sorted after entering next round")
 
 

@@ -13,6 +13,8 @@ const HAND_LEVEL_MULT_STEP := 1
 const UPGRADE_OFFER_COUNT := 1
 const JOKER_OFFER_COUNT := 2
 const CARD_SELECTED_LIFT := 18
+const ROUND_BASE_REWARD := 4
+const ROUND_TARGETS := [300, 450, 680, 1020, 1500, 2200, 3200, 4650]
 
 const UPGRADE_HAND_NAMES := [
 	"High Card",
@@ -81,6 +83,8 @@ var owned_jokers: Array = []
 var shop_offers: Array = []
 var last_score_result := {}
 var last_round_summary := {}
+var shop_event_message := ""
+var shop_event_color := Color(0.98, 0.83, 0.38)
 var round_joker_trigger_counts := {}
 var hand_levels := {}
 var discard_bonus_mult := 0
@@ -504,6 +508,11 @@ func _set_score_feedback(text: String, color: Color) -> void:
 	score_feedback_label.modulate = Color(1, 1, 1, 1)
 
 
+func _set_shop_event(text: String, color: Color = Color(0.98, 0.83, 0.38)) -> void:
+	shop_event_message = text
+	shop_event_color = color
+
+
 func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void:
 	_set_score_feedback(
 		"%s  +%d" % [_hand_label_with_level(score_result), score_result["score"]],
@@ -625,6 +634,7 @@ func _start_new_run() -> void:
 	shop_offers.clear()
 	last_score_result.clear()
 	last_round_summary.clear()
+	shop_event_message = ""
 	round_joker_trigger_counts.clear()
 	_reset_hand_levels()
 	discard_bonus_mult = 0
@@ -652,6 +662,7 @@ func _start_round() -> void:
 	last_triggered_joker_ids.clear()
 	last_joker_trigger_messages.clear()
 	round_joker_trigger_counts.clear()
+	shop_event_message = ""
 	shop_panel.visible = false
 	shop_offers.clear()
 	deck.reset_standard()
@@ -864,6 +875,9 @@ func _render_shop() -> void:
 	hint.add_theme_color_override("font_color", Color(0.72, 0.78, 0.72))
 	shop_panel.add_child(hint)
 
+	if shop_event_message != "":
+		shop_panel.add_child(_make_shop_event_label(shop_event_message, shop_event_color))
+
 	if not last_round_summary.is_empty():
 		shop_panel.add_child(_make_round_summary_panel())
 
@@ -930,7 +944,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	var can_buy: bool = _can_buy_offer(offer)
 	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
 	var border_color: Color = _offer_type_color(offer)
-	var card := _make_panel(Vector2(220, 176), bg_color)
+	var card := _make_panel(Vector2(220, 196), bg_color)
 	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -962,6 +976,13 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(description)
 
+	var meta := Label.new()
+	meta.text = _offer_meta_line(offer)
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta.add_theme_font_size_override("font_size", 14)
+	meta.add_theme_color_override("font_color", Color(0.72, 0.78, 0.72))
+	body.add_child(meta)
+
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 8)
@@ -988,6 +1009,18 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	return card
 
 
+func _make_shop_event_label(text: String, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(0, 34)
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_stylebox_override("normal", _label_card_style(Color(0.08, 0.13, 0.14), color.darkened(0.35)))
+	return label
+
+
 func _offer_title(offer: Dictionary) -> String:
 	if offer.get("kind", "") == "joker":
 		return offer["joker"].title
@@ -998,6 +1031,16 @@ func _offer_description(offer: Dictionary) -> String:
 	if offer.get("kind", "") == "joker":
 		return offer["joker"].description
 	return str(offer.get("description", ""))
+
+
+func _offer_meta_line(offer: Dictionary) -> String:
+	if offer.get("kind", "") == "joker":
+		return "买入后加入槽位 %d/%d" % [owned_jokers.size() + 1, JokerManagerScript.MAX_JOKERS]
+	if offer.get("kind", "") == "upgrade":
+		var hand_name := str(offer.get("hand_name", ""))
+		var current_level := int(hand_levels.get(hand_name, 1))
+		return "Lv.%d → Lv.%d" % [current_level, min(current_level + 1, MAX_HAND_LEVEL)]
+	return ""
 
 
 func _offer_price(offer: Dictionary) -> int:
@@ -1187,7 +1230,7 @@ func _remove_selected_cards() -> void:
 
 func _end_round(won: bool) -> void:
 	if won:
-		var reward := 3 + hands_left
+		var reward := _round_reward()
 		money += reward
 		var growth_messages := JokerManagerScript.on_round_won(owned_jokers)
 		last_round_summary = {
@@ -1208,6 +1251,7 @@ func _end_round(won: bool) -> void:
 			if not growth_messages.is_empty():
 				message += " " + ", ".join(growth_messages)
 			_set_score_feedback("过关  +$%d" % reward, Color(0.52, 1.0, 0.62))
+			_set_shop_event("过关奖励 +$%d，可在商店强化本局。" % reward, Color(0.52, 1.0, 0.62))
 			_set_status(message)
 	else:
 		last_round_summary = {
@@ -1226,11 +1270,18 @@ func _advance_to_next_round() -> void:
 	if game_phase != GamePhase.SHOP:
 		return
 	round_number += 1
+	shop_event_message = ""
 	_start_round()
 
 
 func _target_for_round(value: int) -> int:
-	return int(round(300.0 * pow(1.55, value - 1)))
+	if value >= 1 and value <= ROUND_TARGETS.size():
+		return ROUND_TARGETS[value - 1]
+	return int(round(float(ROUND_TARGETS[-1]) * pow(1.45, value - ROUND_TARGETS.size())))
+
+
+func _round_reward() -> int:
+	return ROUND_BASE_REWARD + min(hands_left, 3)
 
 
 func _top_triggered_joker_label() -> String:
@@ -1249,7 +1300,9 @@ func _on_buy_shop_offer_pressed(index: int) -> void:
 		return
 	var offer: Dictionary = shop_offers[index]
 	if not _can_buy_offer(offer):
+		_set_shop_event("无法购买：%s。" % _shop_block_reason(offer), Color(1.0, 0.32, 0.28))
 		_set_status("无法购买：%s。" % _shop_block_reason(offer))
+		_refresh_ui()
 		return
 
 	if offer.get("kind", "") == "joker":
@@ -1264,6 +1317,7 @@ func _buy_joker_offer(index: int, offer: Dictionary) -> void:
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
 	_set_score_feedback("购买：%s" % joker.title, Color(0.98, 0.83, 0.38))
+	_set_shop_event("已购买 %s，下一次出牌会参与结算。" % joker.title, Color(0.98, 0.83, 0.38))
 	_set_status("已购买 %s。" % joker.title)
 	_refresh_ui()
 
@@ -1275,6 +1329,7 @@ func _buy_upgrade_offer(index: int, offer: Dictionary) -> void:
 	hand_levels[hand_name] = min(next_level, MAX_HAND_LEVEL)
 	shop_offers.remove_at(index)
 	_set_score_feedback("%s Lv.%d" % [_hand_name_cn(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
+	_set_shop_event("%s 已升至 Lv.%d。" % [_hand_name_cn(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
 	_set_status("已升级 %s 至 Lv.%d。该牌型永久 +%d 筹码、+%d 倍率。" % [_hand_name_cn(hand_name), hand_levels[hand_name], HAND_LEVEL_CHIPS_STEP, HAND_LEVEL_MULT_STEP])
 	_refresh_ui()
 
@@ -1283,12 +1338,15 @@ func _on_refresh_shop_pressed() -> void:
 	if game_phase != GamePhase.SHOP:
 		return
 	if money < SHOP_REFRESH_COST:
+		_set_shop_event("金币不足，无法刷新商店。", Color(1.0, 0.32, 0.28))
 		_set_status("金币不足，无法刷新商店。")
+		_refresh_ui()
 		return
 
 	money -= SHOP_REFRESH_COST
 	shop_offers = _generate_shop_offers()
 	_set_score_feedback("商店刷新", Color(0.98, 0.83, 0.38))
+	_set_shop_event("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST, Color(0.98, 0.83, 0.38))
 	_set_status("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST)
 	_refresh_ui()
 

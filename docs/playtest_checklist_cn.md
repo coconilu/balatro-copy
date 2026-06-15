@@ -1,6 +1,6 @@
 # 试玩检查清单
 
-更新日期：2026-06-14
+更新日期：2026-06-15
 
 ## 当前状态
 
@@ -15,8 +15,8 @@
 本机检查结果：
 
 - `git diff --check`：通过。
-- Godot 命令行：未在 `PATH`、`C:\Program Files`、`C:\Program Files (x86)` 中找到 `godot`、`godot4` 或 console 版本。
-- 因缺少可调用 Godot 可执行文件，本轮未完成实际启动截图和交互跑测。
+- Godot headless smoke test：通过。
+- 本机可用普通 Godot exe 运行 headless；console exe 在本环境中出现过崩溃，优先使用普通 exe。
 
 ## 启动检查
 
@@ -56,7 +56,7 @@
 
 1. 累积分数达到目标后应进入商店阶段。
 2. 右侧应切换为商店页面。
-3. 商店应显示最多 3 张小丑牌商品。
+3. 商店应显示混合商品：通常为 2 张小丑牌和 1 张牌型升级牌。
 4. 商店应混合展示小丑牌和牌型升级牌。
 5. 每个商品应以卡片展示，包含类型标签、名称、效果、价格和买入按钮。
 6. 购买牌型升级牌后，对应牌型等级应提升 1 级。
@@ -70,7 +70,9 @@
 11. 点击“刷新商品 $2”后：
    - 金币减少 2。
    - 商店商品重新生成。
-12. 点击“跳过商店 / 下一关”后应进入下一关。
+   - 商店事件条显示刷新结果。
+12. 购买或购买失败后，商店事件条应显示本次操作结果。
+13. 点击“跳过商店 / 下一关”后应进入下一关。
 
 ## 失败与通关检查
 
@@ -98,7 +100,7 @@
 可用以下命令运行自动玩法冒烟测试：
 
 ```powershell
-& 'E:\dev\game_studio\Godot_v4.6.3-stable_mono_win64\Godot_v4.6.3-stable_mono_win64_console.exe' --path 'E:\dev\game_studio\games\balatro-2' --headless --script 'res://tests/smoke_test.gd'
+& 'E:\dev\game_studio\Godot_v4.6.3-stable_mono_win64\Godot_v4.6.3-stable_mono_win64.exe' --path 'E:\dev\game_studio\games\balatro-2' --headless --script 'res://tests/smoke_test.gd'
 ```
 
 当前覆盖：
@@ -109,6 +111,11 @@
 - 购买牌型升级后等级提升。
 - 商店可购买小丑牌。
 - 升级后的牌型计分包含等级加成。
+- 手牌排序保持 A 到 2。
+- 商店刷新、购买阻塞、下一关流转。
+- 小丑触发高亮和触发信息条。
+- 失败状态和第 8 关通关状态。
+- 第 2 关目标分使用当前平衡曲线。
 
 ## 回归风险
 

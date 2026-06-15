@@ -100,10 +100,16 @@ func _build_ui() -> void:
 	score_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(score_panel)
 
+	var score_scroll := ScrollContainer.new()
+	score_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	score_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	score_panel.add_child(score_scroll)
+
 	var score_body := VBoxContainer.new()
 	score_body.add_theme_constant_override("separation", 8)
+	score_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	score_panel.add_child(score_body)
+	score_scroll.add_child(score_body)
 	_build_score_panel(score_body)
 
 	var table_panel := _make_panel(Vector2(0, 0), Color(0.10, 0.15, 0.13))
@@ -390,6 +396,15 @@ func _make_value_label(text: String, font_size: int, color: Color) -> Label:
 	return label
 
 
+func _apply_button_text_color(button: Button, color: Color) -> void:
+	button.add_theme_color_override("font_color", color)
+	button.add_theme_color_override("font_hover_color", color)
+	button.add_theme_color_override("font_pressed_color", color)
+	button.add_theme_color_override("font_hover_pressed_color", color)
+	button.add_theme_color_override("font_focus_color", color)
+	button.add_theme_color_override("font_disabled_color", color)
+
+
 func _make_titled_value_tile(title: String, value_label: Label, bg_color: Color, border_color: Color, min_size: Vector2) -> PanelContainer:
 	var panel := _make_panel(min_size, bg_color)
 	var body := VBoxContainer.new()
@@ -672,16 +687,9 @@ func _render_hand() -> void:
 		card.add_theme_stylebox_override("hover", _card_style(card_data, selected_indices.has(index), true))
 		card.add_theme_stylebox_override("pressed", _card_style(card_data, true, false))
 		card.add_theme_stylebox_override("focus", _card_style(card_data, true, true))
-		if card_data.is_red():
-			card.add_theme_color_override("font_color", Color(0.80, 0.05, 0.08))
-		else:
-			card.add_theme_color_override("font_color", Color(0.04, 0.06, 0.08))
-		if selected_indices.has(index):
-			card.position.y = -14
-			card.scale = Vector2(1.03, 1.03)
+		var text_color := Color(0.80, 0.05, 0.08) if card_data.is_red() else Color(0.04, 0.06, 0.08)
+		_apply_button_text_color(card, text_color)
 		card.pivot_offset = card_size * 0.5
-		card.mouse_entered.connect(_on_card_hovered.bind(card, index, true))
-		card.mouse_exited.connect(_on_card_hovered.bind(card, index, false))
 		card.pressed.connect(_on_card_pressed.bind(index))
 		hand_container.add_child(card)
 
@@ -856,26 +864,6 @@ func _on_card_pressed(index: int) -> void:
 	else:
 		_set_status("最多只能选择 5 张牌。")
 	_refresh_ui()
-
-
-func _on_card_hovered(card: Button, index: int, hovered: bool) -> void:
-	if not is_instance_valid(card):
-		return
-	var selected := selected_indices.has(index)
-	var target_y := -14.0 if selected else 0.0
-	var target_scale := Vector2(1.03, 1.03) if selected else Vector2.ONE
-	card.z_index = 0
-	if hovered:
-		target_y = -24.0 if selected else -10.0
-		target_scale = Vector2(1.07, 1.07)
-		card.z_index = 10
-
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.set_trans(Tween.TRANS_BACK)
-	tween.set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", target_y, 0.12)
-	tween.tween_property(card, "scale", target_scale, 0.12)
 
 
 func _on_play_pressed() -> void:
@@ -1140,7 +1128,9 @@ func _card_style(card_data, selected: bool, hover: bool) -> StyleBoxFlat:
 	style.border_color = Color(0.74, 0.65, 0.44)
 	if card_data.is_red():
 		style.border_color = Color(0.86, 0.36, 0.34)
-	style.set_border_width_all(2)
+	if selected:
+		style.border_color = Color(0.95, 0.64, 0.08)
+	style.set_border_width_all(4 if selected else 2)
 	style.set_corner_radius_all(8)
 	style.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
 	style.shadow_size = 6

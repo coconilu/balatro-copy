@@ -163,6 +163,7 @@ func _expect_joker_trigger_feedback(scene) -> void:
 	await process_frame
 	_expect(scene.last_triggered_joker_ids.has("flat_chips"), "flat chips joker records trigger")
 	_expect(_node_text_contains(scene.score_steps_container, "红利小丑"), "score steps show triggered joker")
+	_expect(_node_text_contains(scene.joker_trigger_container, "+30"), "joker trigger feed shows trigger message")
 	_expect(_node_text_contains(scene.joker_container, "红利小丑"), "owned joker remains visible after trigger")
 
 

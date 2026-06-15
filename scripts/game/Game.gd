@@ -47,6 +47,7 @@ var phase_label: Label
 var status_label: Label
 var score_feedback_label: Label
 var score_steps_container: HBoxContainer
+var joker_trigger_container: GridContainer
 var scored_cards_container: HBoxContainer
 var end_state_panel: PanelContainer
 var end_state_title_label: Label
@@ -85,6 +86,7 @@ var hand_levels := {}
 var discard_bonus_mult := 0
 var pending_discard_triggers: Array = []
 var last_triggered_joker_ids: Array = []
+var last_joker_trigger_messages: Array[String] = []
 
 
 func _ready() -> void:
@@ -188,6 +190,13 @@ func _build_ui() -> void:
 	score_steps_container.add_theme_constant_override("separation", 8)
 	score_steps_container.custom_minimum_size = Vector2(0, 42)
 	play_view.add_child(score_steps_container)
+
+	joker_trigger_container = GridContainer.new()
+	joker_trigger_container.columns = 3
+	joker_trigger_container.add_theme_constant_override("h_separation", 8)
+	joker_trigger_container.add_theme_constant_override("v_separation", 6)
+	joker_trigger_container.custom_minimum_size = Vector2(0, 36)
+	play_view.add_child(joker_trigger_container)
 
 	scored_cards_container = HBoxContainer.new()
 	scored_cards_container.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -501,6 +510,7 @@ func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void
 		Color(0.98, 0.83, 0.38)
 	)
 	_render_score_steps(score_result)
+	_render_joker_trigger_feed(score_result.get("joker_triggers", []))
 	_render_scored_cards(played_cards)
 	score_feedback_label.scale = Vector2(0.96, 0.96)
 	var tween := create_tween()
@@ -515,10 +525,14 @@ func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void
 
 func _set_triggered_jokers(triggers: Array) -> void:
 	last_triggered_joker_ids.clear()
+	last_joker_trigger_messages.clear()
 	for trigger in triggers:
 		var joker_id := str(trigger.get("id", ""))
 		if joker_id != "" and not last_triggered_joker_ids.has(joker_id):
 			last_triggered_joker_ids.append(joker_id)
+		var message := str(trigger.get("message", trigger.get("title", "")))
+		if message != "":
+			last_joker_trigger_messages.append(message)
 		if joker_id != "":
 			var entry: Dictionary = round_joker_trigger_counts.get(joker_id, {
 				"title": str(trigger.get("title", "")),
@@ -539,8 +553,26 @@ func _render_score_steps(score_result: Dictionary) -> void:
 	score_steps_container.add_child(_make_score_step_label("筹码 %d" % score_result["chips"], Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78)))
 	score_steps_container.add_child(_make_score_step_label("倍率 %s" % _format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
 	score_steps_container.add_child(_make_score_step_label("+%d 分" % score_result["score"], Color(0.24, 0.18, 0.05), Color(0.80, 0.54, 0.08)))
-	for trigger in score_result.get("joker_triggers", []):
-		score_steps_container.add_child(_make_score_step_label("触发 " + str(trigger.get("title", "")), Color(0.16, 0.10, 0.24), Color(0.68, 0.48, 0.94)))
+	var triggers: Array = score_result.get("joker_triggers", [])
+	if triggers.size() == 1:
+		score_steps_container.add_child(_make_score_step_label("触发 " + str(triggers[0].get("title", "")), Color(0.16, 0.10, 0.24), Color(0.68, 0.48, 0.94)))
+	elif triggers.size() > 1:
+		score_steps_container.add_child(_make_score_step_label("小丑 x%d" % triggers.size(), Color(0.16, 0.10, 0.24), Color(0.68, 0.48, 0.94)))
+
+
+func _render_joker_trigger_feed(triggers: Array) -> void:
+	_clear_children(joker_trigger_container)
+	if triggers.is_empty():
+		joker_trigger_container.visible = false
+		return
+
+	joker_trigger_container.visible = true
+	for trigger in triggers:
+		var label := _make_score_step_label("★ " + str(trigger.get("message", trigger.get("title", ""))), Color(0.16, 0.10, 0.24), Color(0.78, 0.56, 1.0))
+		label.custom_minimum_size = Vector2(206, 34)
+		label.add_theme_font_size_override("font_size", 15)
+		joker_trigger_container.add_child(label)
+		_pulse_control(label)
 
 
 func _render_scored_cards(cards: Array) -> void:
@@ -598,6 +630,7 @@ func _start_new_run() -> void:
 	discard_bonus_mult = 0
 	pending_discard_triggers.clear()
 	last_triggered_joker_ids.clear()
+	last_joker_trigger_messages.clear()
 	target_score = _target_for_round(round_number)
 	_start_round()
 
@@ -617,6 +650,7 @@ func _start_round() -> void:
 	discard_bonus_mult = 0
 	pending_discard_triggers.clear()
 	last_triggered_joker_ids.clear()
+	last_joker_trigger_messages.clear()
 	round_joker_trigger_counts.clear()
 	shop_panel.visible = false
 	shop_offers.clear()
@@ -626,6 +660,7 @@ func _start_round() -> void:
 	selected_indices.clear()
 	_draw_to_hand_size()
 	_render_score_steps({})
+	_render_joker_trigger_feed([])
 	_render_scored_cards([])
 	_set_score_feedback("第 %d 关开始" % round_number, Color(0.98, 0.83, 0.38))
 	_set_status("第 %d 关：在出牌次数用完前至少得到 %d 分。" % [round_number, target_score])
@@ -749,11 +784,12 @@ func _render_jokers() -> void:
 	for joker in owned_jokers:
 		var item := Label.new()
 		var triggered := last_triggered_joker_ids.has(joker.id)
-		item.text = "%s%s\n%s · %s\n%s" % ["★ " if triggered else "", joker.title, joker.rarity, _joker_type_label(joker.effect_type), joker.description]
-		item.custom_minimum_size = Vector2(170, 92)
+		item.text = "%s%s\n%s · %s\n%s" % ["触发!\n" if triggered else "", joker.title, joker.rarity, _joker_type_label(joker.effect_type), joker.description]
+		item.custom_minimum_size = Vector2(176, 96)
 		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item.tooltip_text = joker.description
 		item.add_theme_color_override("font_color", Color(1.0, 0.93, 0.58) if triggered else Color(0.95, 0.90, 0.76))
 		item.add_theme_stylebox_override("normal", _label_card_style(Color(0.30, 0.18, 0.08) if triggered else Color(0.19, 0.13, 0.28), Color(0.98, 0.72, 0.18) if triggered else Color(0.54, 0.40, 0.74)))
 		joker_container.add_child(item)
@@ -1106,6 +1142,7 @@ func _on_discard_pressed() -> void:
 	discard_bonus_mult += int(discard_result["mult_bonus"])
 	pending_discard_triggers.append_array(discard_result.get("triggers", []))
 	_set_triggered_jokers(discard_result.get("triggers", []))
+	_render_joker_trigger_feed(discard_result.get("triggers", []))
 	var message := "已弃掉选中的牌。"
 	if not discard_result["messages"].is_empty():
 		message += " " + ", ".join(discard_result["messages"])

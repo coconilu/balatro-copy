@@ -1,32 +1,26 @@
 extends Control
 
 const DeckScript := preload("res://scripts/cards/Deck.gd")
+const CardFormatterScript := preload("res://scripts/cards/CardFormatter.gd")
 const ScoreManagerScript := preload("res://scripts/game/ScoreManager.gd")
+const HandLevelRulesScript := preload("res://scripts/game/HandLevelRules.gd")
+const NumberFormatterScript := preload("res://scripts/game/NumberFormatter.gd")
+const RoundRulesScript := preload("res://scripts/game/RoundRules.gd")
 const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
+const JokerFormatterScript := preload("res://scripts/jokers/JokerFormatter.gd")
+const ShopServiceScript := preload("res://scripts/shop/ShopService.gd")
 
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
-const SHOP_REFRESH_COST := 2
-const MAX_HAND_LEVEL := 5
-const HAND_LEVEL_CHIPS_STEP := 10
-const HAND_LEVEL_MULT_STEP := 1
-const UPGRADE_OFFER_COUNT := 1
-const JOKER_OFFER_COUNT := 2
+const SHOP_REFRESH_COST := ShopServiceScript.REFRESH_COST
+const MAX_HAND_LEVEL := HandLevelRulesScript.MAX_LEVEL
+const HAND_LEVEL_CHIPS_STEP := HandLevelRulesScript.CHIPS_STEP
+const HAND_LEVEL_MULT_STEP := HandLevelRulesScript.MULT_STEP
+const JOKER_OFFER_COUNT := ShopServiceScript.JOKER_OFFER_COUNT
 const CARD_SELECTED_LIFT := 18
-const ROUND_BASE_REWARD := 4
-const ROUND_TARGETS := [300, 450, 680, 1020, 1500, 2200, 3200, 4650]
-
-const UPGRADE_HAND_NAMES := [
-	"High Card",
-	"Pair",
-	"Two Pair",
-	"Three of a Kind",
-	"Straight",
-	"Flush",
-	"Full House",
-	"Four of a Kind",
-	"Straight Flush",
-]
+const ROUND_BASE_REWARD := RoundRulesScript.BASE_REWARD
+const ROUND_TARGETS := RoundRulesScript.TARGETS
+const UPGRADE_HAND_NAMES := HandLevelRulesScript.UPGRADE_HAND_NAMES
 
 enum GamePhase { ROUND, SHOP, GAME_OVER, COMPLETE }
 
@@ -646,9 +640,7 @@ func _start_new_run() -> void:
 
 
 func _reset_hand_levels() -> void:
-	hand_levels.clear()
-	for hand_name in UPGRADE_HAND_NAMES:
-		hand_levels[hand_name] = 1
+	hand_levels = HandLevelRulesScript.fresh_levels()
 
 
 func _start_round() -> void:
@@ -809,51 +801,15 @@ func _render_jokers() -> void:
 
 
 func _generate_shop_offers() -> Array:
-	var offers: Array = []
-	var joker_candidates := JokerManagerScript.get_shop_offers(3, owned_jokers)
-	var joker_count: int = min(JOKER_OFFER_COUNT, joker_candidates.size())
-	for index in range(joker_count):
-		offers.append({
-			"kind": "joker",
-			"joker": joker_candidates[index],
-		})
-
-	var upgrade_offer := _make_random_upgrade_offer()
-	if not upgrade_offer.is_empty():
-		offers.append(upgrade_offer)
-	elif joker_candidates.size() > joker_count:
-		offers.append({
-			"kind": "joker",
-			"joker": joker_candidates[joker_count],
-		})
-
-	offers.shuffle()
-	return offers
+	return ShopServiceScript.generate_offers(owned_jokers, hand_levels)
 
 
 func _make_random_upgrade_offer() -> Dictionary:
-	var candidates: Array[String] = []
-	for hand_name in UPGRADE_HAND_NAMES:
-		if int(hand_levels.get(hand_name, 1)) < MAX_HAND_LEVEL:
-			candidates.append(hand_name)
-	if candidates.is_empty():
-		return {}
-
-	var hand_name: String = candidates.pick_random()
-	var current_level := int(hand_levels.get(hand_name, 1))
-	var next_level := current_level + 1
-	return {
-		"kind": "upgrade",
-		"hand_name": hand_name,
-		"title": "升级 %s" % _hand_name_cn(hand_name),
-		"description": "升至 Lv.%d：该牌型永久 +%d 筹码、+%d 倍率。" % [next_level, HAND_LEVEL_CHIPS_STEP, HAND_LEVEL_MULT_STEP],
-		"price": _upgrade_price(hand_name),
-		"effect_type": "upgrade",
-	}
+	return HandLevelRulesScript.random_upgrade_offer(hand_levels)
 
 
 func _upgrade_price(hand_name: String) -> int:
-	return 3 + int(hand_levels.get(hand_name, 1)) * 2
+	return HandLevelRulesScript.upgrade_price(hand_levels, hand_name)
 
 
 func _render_shop() -> void:
@@ -1022,97 +978,43 @@ func _make_shop_event_label(text: String, color: Color) -> Label:
 
 
 func _offer_title(offer: Dictionary) -> String:
-	if offer.get("kind", "") == "joker":
-		return offer["joker"].title
-	return str(offer.get("title", "未知商品"))
+	return ShopServiceScript.offer_title(offer)
 
 
 func _offer_description(offer: Dictionary) -> String:
-	if offer.get("kind", "") == "joker":
-		return offer["joker"].description
-	return str(offer.get("description", ""))
+	return ShopServiceScript.offer_description(offer)
 
 
 func _offer_meta_line(offer: Dictionary) -> String:
-	if offer.get("kind", "") == "joker":
-		return "买入后加入槽位 %d/%d" % [owned_jokers.size() + 1, JokerManagerScript.MAX_JOKERS]
-	if offer.get("kind", "") == "upgrade":
-		var hand_name := str(offer.get("hand_name", ""))
-		var current_level := int(hand_levels.get(hand_name, 1))
-		return "Lv.%d → Lv.%d" % [current_level, min(current_level + 1, MAX_HAND_LEVEL)]
-	return ""
+	return ShopServiceScript.offer_meta_line(offer, owned_jokers.size(), hand_levels)
 
 
 func _offer_price(offer: Dictionary) -> int:
-	if offer.get("kind", "") == "joker":
-		return int(offer["joker"].price)
-	return int(offer.get("price", 0))
+	return ShopServiceScript.offer_price(offer)
 
 
 func _offer_type_label(offer: Dictionary) -> String:
-	if offer.get("kind", "") == "upgrade":
-		return "牌型升级"
-	if offer.get("kind", "") == "joker":
-		var joker = offer["joker"]
-		return "%s · %s" % [joker.rarity, _joker_type_label(joker.effect_type)]
-	return "特殊"
+	return ShopServiceScript.offer_type_label(offer)
 
 
 func _offer_type_color(offer: Dictionary) -> Color:
-	if offer.get("kind", "") == "upgrade":
-		return Color(0.18, 0.70, 0.46)
-	if offer.get("kind", "") == "joker":
-		return _joker_type_color(offer["joker"].effect_type)
-	return Color(0.42, 0.58, 0.48)
+	return ShopServiceScript.offer_type_color(offer)
 
 
 func _can_buy_offer(offer: Dictionary) -> bool:
-	if money < _offer_price(offer):
-		return false
-	if offer.get("kind", "") == "joker":
-		return owned_jokers.size() < JokerManagerScript.MAX_JOKERS
-	if offer.get("kind", "") == "upgrade":
-		var hand_name := str(offer.get("hand_name", ""))
-		return int(hand_levels.get(hand_name, 1)) < MAX_HAND_LEVEL
-	return false
+	return ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels)
 
 
 func _joker_type_label(effect_type: String) -> String:
-	match effect_type:
-		"flat_chips", "suit_chips", "hand_chips", "first_hand_chips":
-			return "筹码"
-		"flat_mult", "even_rank_mult", "last_hand_mult", "discard_next_mult", "growth_mult":
-			return "倍率"
-		"hand_mult_factor":
-			return "牌型倍率"
-		"suit_chance_chips":
-			return "概率"
-		_:
-			return "特殊"
+	return JokerFormatterScript.type_label(effect_type)
 
 
 func _joker_type_color(effect_type: String) -> Color:
-	match effect_type:
-		"flat_chips", "suit_chips", "hand_chips", "first_hand_chips":
-			return Color(0.16, 0.52, 0.86)
-		"flat_mult", "even_rank_mult", "last_hand_mult", "discard_next_mult", "growth_mult":
-			return Color(0.86, 0.20, 0.20)
-		"hand_mult_factor":
-			return Color(0.64, 0.36, 0.86)
-		"suit_chance_chips":
-			return Color(0.86, 0.56, 0.18)
-		_:
-			return Color(0.42, 0.58, 0.48)
+	return JokerFormatterScript.type_color(effect_type)
 
 
 func _shop_block_reason(offer: Dictionary) -> String:
-	if money < _offer_price(offer):
-		return "金币不足"
-	if offer.get("kind", "") == "joker" and owned_jokers.size() >= JokerManagerScript.MAX_JOKERS:
-		return "槽位满"
-	if offer.get("kind", "") == "upgrade":
-		return "已满级"
-	return "不可买"
+	return ShopServiceScript.block_reason(offer, money, owned_jokers.size(), hand_levels)
 
 
 func _on_card_pressed(index: int) -> void:
@@ -1275,13 +1177,11 @@ func _advance_to_next_round() -> void:
 
 
 func _target_for_round(value: int) -> int:
-	if value >= 1 and value <= ROUND_TARGETS.size():
-		return ROUND_TARGETS[value - 1]
-	return int(round(float(ROUND_TARGETS[-1]) * pow(1.45, value - ROUND_TARGETS.size())))
+	return RoundRulesScript.target_for_round(value)
 
 
 func _round_reward() -> int:
-	return ROUND_BASE_REWARD + min(hands_left, 3)
+	return RoundRulesScript.reward_for_hands_left(hands_left)
 
 
 func _top_triggered_joker_label() -> String:
@@ -1352,43 +1252,15 @@ func _on_refresh_shop_pressed() -> void:
 
 
 func _format_number(value: float) -> String:
-	if abs(value - round(value)) < 0.001:
-		return str(int(round(value)))
-	return "%.2f" % value
+	return NumberFormatterScript.format_number(value)
 
 
 func _hand_name_cn(hand_name: String) -> String:
-	match hand_name:
-		"High Card":
-			return "高牌"
-		"Pair":
-			return "一对"
-		"Two Pair":
-			return "两对"
-		"Three of a Kind":
-			return "三条"
-		"Straight":
-			return "顺子"
-		"Flush":
-			return "同花"
-		"Full House":
-			return "葫芦"
-		"Four of a Kind":
-			return "四条"
-		"Straight Flush":
-			return "同花顺"
-		"No Hand":
-			return "未选择"
-		_:
-			return hand_name
+	return HandLevelRulesScript.display_name(hand_name)
 
 
 func _hand_label_with_level(score_result: Dictionary) -> String:
-	var hand_name := str(score_result.get("hand_name", "No Hand"))
-	var level := int(score_result.get("hand_level", hand_levels.get(hand_name, 1)))
-	if hand_name == "No Hand":
-		return _hand_name_cn(hand_name)
-	return "%s Lv.%d" % [_hand_name_cn(hand_name), level]
+	return HandLevelRulesScript.label_with_level(score_result, hand_levels)
 
 
 func _update_preview() -> void:
@@ -1428,21 +1300,15 @@ func _update_last_score() -> void:
 
 
 func _card_face_text(card_data) -> String:
-	var rank := CardData.rank_name(card_data.rank)
-	var suit := _suit_symbol(card_data.suit)
-	return "%s %s\n\n%s\n\n%s %s" % [rank, suit, suit, suit, rank]
+	return CardFormatterScript.face_text(card_data)
 
 
 func _compact_card_text(card_data) -> String:
-	return "%s%s" % [CardData.rank_name(card_data.rank), _suit_symbol(card_data.suit)]
+	return CardFormatterScript.compact_text(card_data)
 
 
 func _card_tooltip_text(card_data) -> String:
-	return "%s%s：牌面筹码 %d" % [
-		_suit_name_cn(card_data.suit),
-		CardData.rank_name(card_data.rank),
-		card_data.score_value(),
-	]
+	return CardFormatterScript.tooltip_text(card_data)
 
 
 func _responsive_card_size() -> Vector2:
@@ -1454,31 +1320,11 @@ func _responsive_card_size() -> Vector2:
 
 
 func _suit_symbol(suit: int) -> String:
-	match suit:
-		CardData.Suit.HEARTS:
-			return "♥"
-		CardData.Suit.DIAMONDS:
-			return "♦"
-		CardData.Suit.CLUBS:
-			return "♣"
-		CardData.Suit.SPADES:
-			return "♠"
-		_:
-			return "?"
+	return CardFormatterScript.suit_symbol(suit)
 
 
 func _suit_name_cn(suit: int) -> String:
-	match suit:
-		CardData.Suit.HEARTS:
-			return "红心"
-		CardData.Suit.DIAMONDS:
-			return "方块"
-		CardData.Suit.CLUBS:
-			return "梅花"
-		CardData.Suit.SPADES:
-			return "黑桃"
-		_:
-			return "未知花色"
+	return CardFormatterScript.suit_name_cn(suit)
 
 
 func _card_style(card_data, selected: bool, hover: bool) -> StyleBoxFlat:

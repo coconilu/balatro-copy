@@ -1,5 +1,9 @@
 extends SceneTree
 
+const HandLevelRulesScript := preload("res://scripts/game/HandLevelRules.gd")
+const RoundRulesScript := preload("res://scripts/game/RoundRules.gd")
+const ShopServiceScript := preload("res://scripts/shop/ShopService.gd")
+
 var failures: Array[String] = []
 
 
@@ -15,6 +19,11 @@ func _run() -> void:
 
 	_expect(scene.hand.size() == 8, "initial hand has 8 cards")
 	_expect(scene.game_phase == scene.GamePhase.ROUND, "starts in round phase")
+	_expect(scene.round_number == RoundRulesScript.STARTING_ROUND, "starts at configured first round")
+	_expect(scene.max_rounds == RoundRulesScript.MAX_ROUNDS, "uses configured max rounds")
+	_expect(scene.hands_left == RoundRulesScript.HANDS_PER_ROUND, "uses configured hands per round")
+	_expect(scene.discards_left == RoundRulesScript.DISCARDS_PER_ROUND, "uses configured discards per round")
+	_expect(scene.money == RoundRulesScript.STARTING_MONEY, "uses configured starting money")
 	_expect(scene.play_button.disabled, "play button disabled before selecting")
 	_expect(int(scene.hand_levels.get("Pair", 0)) == 1, "hand levels start at 1")
 	_expect(_hand_is_sorted(scene.hand), "initial hand is sorted by rank")
@@ -36,7 +45,7 @@ func _run() -> void:
 	scene._refresh_ui()
 	_expect(scene.refresh_shop_button.disabled, "refresh is disabled when money is short")
 	if not scene.shop_offers.is_empty():
-		_expect(not scene._can_buy_offer(scene.shop_offers[0]), "shop offer cannot be bought without money")
+		_expect(not ShopServiceScript.can_buy_offer(scene.shop_offers[0], scene.money, scene.owned_jokers.size(), scene.hand_levels), "shop offer cannot be bought without money")
 
 	var upgrade_index := _find_offer_index(scene.shop_offers, "upgrade")
 	_expect(upgrade_index >= 0, "shop includes a hand upgrade offer")
@@ -50,7 +59,7 @@ func _run() -> void:
 
 	var joker_index := _find_offer_index(scene.shop_offers, "joker")
 	if joker_index < 0:
-		scene.shop_offers = scene._generate_shop_offers()
+		scene.shop_offers = ShopServiceScript.generate_offers(scene.owned_jokers, scene.hand_levels, scene.run_deck_cards)
 		joker_index = _find_offer_index(scene.shop_offers, "joker")
 	_expect(joker_index >= 0, "shop includes a joker offer")
 	if joker_index >= 0:
@@ -62,11 +71,13 @@ func _run() -> void:
 	scene.hand_levels["High Card"] = 2
 	var score_result: Dictionary = scene.ScoreManagerScript.calculate_hand_score([scene.hand[0]], [], {"hand_levels": scene.hand_levels})
 	_expect(int(score_result["hand_level"]) == 2, "score reports upgraded hand level")
-	_expect(int(score_result["level_bonus_chips"]) == scene.HAND_LEVEL_CHIPS_STEP, "score applies level chip bonus")
-	_expect(int(score_result["level_bonus_mult"]) == scene.HAND_LEVEL_MULT_STEP, "score applies level mult bonus")
+	_expect(int(score_result["level_bonus_chips"]) == HandLevelRulesScript.CHIPS_STEP, "score applies level chip bonus")
+	_expect(int(score_result["level_bonus_mult"]) == HandLevelRulesScript.MULT_STEP, "score applies level mult bonus")
 
 	await _expect_shop_refresh_and_next_round(scene)
 	await _expect_joker_trigger_feedback(scene)
+	await _expect_deck_building_offer(scene)
+	await _expect_keyboard_actions(scene)
 	await _expect_failure_state(scene)
 	await _expect_complete_state(scene)
 
@@ -83,6 +94,14 @@ func _find_offer_index(offers: Array, kind: String) -> int:
 	for index in range(offers.size()):
 		var offer: Dictionary = offers[index]
 		if str(offer.get("kind", "")) == kind:
+			return index
+	return -1
+
+
+func _find_first_deck_offer_index(offers: Array) -> int:
+	for index in range(offers.size()):
+		var offer: Dictionary = offers[index]
+		if str(offer.get("kind", "")).begins_with("deck_"):
 			return index
 	return -1
 
@@ -138,14 +157,14 @@ func _expect_shop_refresh_and_next_round(scene) -> void:
 	scene._refresh_ui()
 	scene._on_refresh_shop_pressed()
 	await process_frame
-	_expect(scene.money == 99 - scene.SHOP_REFRESH_COST, "refresh spends the configured cost")
+	_expect(scene.money == 99 - ShopServiceScript.REFRESH_COST, "refresh spends the configured cost")
 	_expect(scene.shop_offers.size() > 0, "refresh keeps shop stocked")
 	_expect(_node_text_contains(scene.shop_panel, "商店已刷新"), "shop event shows refresh feedback")
 	scene._advance_to_next_round()
 	await process_frame
 	_expect(scene.game_phase == scene.GamePhase.ROUND, "next round returns to round phase")
 	_expect(scene.round_number == 2, "next round increments round number")
-	_expect(scene.target_score == 450, "round 2 target uses tuned target curve")
+	_expect(scene.target_score == RoundRulesScript.target_for_round(2), "round 2 target uses tuned target curve")
 	_expect(_hand_is_sorted(scene.hand), "hand stays sorted after entering next round")
 
 
@@ -167,6 +186,39 @@ func _expect_joker_trigger_feedback(scene) -> void:
 	_expect(_node_text_contains(scene.score_steps_container, "红利小丑"), "score steps show triggered joker")
 	_expect(_node_text_contains(scene.joker_trigger_container, "+30"), "joker trigger feed shows trigger message")
 	_expect(_node_text_contains(scene.joker_container, "红利小丑"), "owned joker remains visible after trigger")
+
+
+func _expect_deck_building_offer(scene) -> void:
+	scene._start_new_run()
+	_select_first_card(scene)
+	scene.target_score = 1
+	scene._refresh_ui()
+	scene._on_play_pressed()
+	await process_frame
+	_expect(scene.game_phase == scene.GamePhase.SHOP, "deck building setup reaches shop")
+	var deck_offer_index := _find_first_deck_offer_index(scene.shop_offers)
+	_expect(deck_offer_index >= 0, "shop includes deck-building offer")
+	if deck_offer_index < 0:
+		return
+
+	var before_count: int = scene.run_deck_cards.size()
+	scene.money = 99
+	scene._on_buy_shop_offer_pressed(deck_offer_index)
+	await process_frame
+	var after_count: int = scene.run_deck_cards.size()
+	_expect(after_count != before_count or _node_text_contains(scene.shop_panel, "牌组"), "buying deck offer changes deck or reports deck action")
+
+
+func _expect_keyboard_actions(scene) -> void:
+	scene._start_new_run()
+	_expect(scene.selected_indices.is_empty(), "keyboard setup starts with no selected cards")
+	scene._handle_key_action(KEY_1)
+	await process_frame
+	_expect(scene.selected_indices.size() == 1 and scene.selected_indices[0] == 0, "number key selects matching hand card")
+	scene.target_score = 1
+	scene._handle_key_action(KEY_ENTER)
+	await process_frame
+	_expect(scene.game_phase == scene.GamePhase.SHOP, "enter key plays selected hand")
 
 
 func _expect_failure_state(scene) -> void:

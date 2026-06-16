@@ -12,15 +12,7 @@ const ShopServiceScript := preload("res://scripts/shop/ShopService.gd")
 
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
-const SHOP_REFRESH_COST := ShopServiceScript.REFRESH_COST
-const MAX_HAND_LEVEL := HandLevelRulesScript.MAX_LEVEL
-const HAND_LEVEL_CHIPS_STEP := HandLevelRulesScript.CHIPS_STEP
-const HAND_LEVEL_MULT_STEP := HandLevelRulesScript.MULT_STEP
-const JOKER_OFFER_COUNT := ShopServiceScript.JOKER_OFFER_COUNT
 const CARD_SELECTED_LIFT := 18
-const ROUND_BASE_REWARD := RoundRulesScript.BASE_REWARD
-const ROUND_TARGETS := RoundRulesScript.TARGETS
-const UPGRADE_HAND_NAMES := HandLevelRulesScript.UPGRADE_HAND_NAMES
 
 enum GamePhase { ROUND, SHOP, GAME_OVER, COMPLETE }
 
@@ -62,15 +54,16 @@ var next_round_button: Button
 var refresh_shop_button: Button
 var new_run_button: Button
 
+var run_deck_cards: Array = []
 var deck := DeckScript.new()
 var hand: Array = []
 var selected_indices: Array[int] = []
 var current_score := 0
-var target_score := 300
-var round_number := 1
-var max_rounds := 8
-var hands_left := 4
-var discards_left := 3
+var target_score := RoundRulesScript.target_for_round(RoundRulesScript.STARTING_ROUND)
+var round_number := RoundRulesScript.STARTING_ROUND
+var max_rounds := RoundRulesScript.MAX_ROUNDS
+var hands_left := RoundRulesScript.HANDS_PER_ROUND
+var discards_left := RoundRulesScript.DISCARDS_PER_ROUND
 var money := 0
 var game_phase := GamePhase.ROUND
 var owned_jokers: Array = []
@@ -96,6 +89,31 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_instance_valid(hand_container):
 		call_deferred("_refresh_ui")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			_handle_key_action(key_event.keycode)
+
+
+func _handle_key_action(keycode: int) -> void:
+	if keycode >= KEY_1 and keycode <= KEY_8:
+		var index := keycode - KEY_1
+		if index < hand.size():
+			_on_card_pressed(index)
+		return
+	if keycode == KEY_ENTER or keycode == KEY_KP_ENTER:
+		if game_phase == GamePhase.ROUND and not play_button.disabled:
+			_on_play_pressed()
+		elif game_phase == GamePhase.SHOP:
+			_advance_to_next_round()
+		return
+	if keycode == KEY_BACKSPACE or keycode == KEY_DELETE:
+		if game_phase == GamePhase.ROUND and not discard_button.disabled:
+			_on_discard_pressed()
+		return
 
 
 func _build_ui() -> void:
@@ -374,7 +392,7 @@ func _create_action_buttons() -> void:
 	action_container.add_child(discard_button)
 
 	refresh_shop_button = Button.new()
-	refresh_shop_button.text = "刷新商品 $%d" % SHOP_REFRESH_COST
+	refresh_shop_button.text = "刷新商品 $%d" % ShopServiceScript.REFRESH_COST
 	refresh_shop_button.pressed.connect(_on_refresh_shop_pressed)
 	shop_view.add_child(refresh_shop_button)
 
@@ -509,7 +527,7 @@ func _set_shop_event(text: String, color: Color = Color(0.98, 0.83, 0.38)) -> vo
 
 func _show_score_feedback(score_result: Dictionary, played_cards: Array) -> void:
 	_set_score_feedback(
-		"%s  +%d" % [_hand_label_with_level(score_result), score_result["score"]],
+		"%s  +%d" % [HandLevelRulesScript.label_with_level(score_result, hand_levels), score_result["score"]],
 		Color(0.98, 0.83, 0.38)
 	)
 	_render_score_steps(score_result)
@@ -552,9 +570,9 @@ func _render_score_steps(score_result: Dictionary) -> void:
 		return
 
 	score_steps_container.visible = true
-	score_steps_container.add_child(_make_score_step_label(_hand_label_with_level(score_result), Color(0.18, 0.14, 0.24), Color(0.54, 0.40, 0.74)))
+	score_steps_container.add_child(_make_score_step_label(HandLevelRulesScript.label_with_level(score_result, hand_levels), Color(0.18, 0.14, 0.24), Color(0.54, 0.40, 0.74)))
 	score_steps_container.add_child(_make_score_step_label("筹码 %d" % score_result["chips"], Color(0.05, 0.16, 0.26), Color(0.05, 0.37, 0.78)))
-	score_steps_container.add_child(_make_score_step_label("倍率 %s" % _format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
+	score_steps_container.add_child(_make_score_step_label("倍率 %s" % NumberFormatterScript.format_number(float(score_result["mult"])), Color(0.24, 0.07, 0.07), Color(0.80, 0.10, 0.10)))
 	score_steps_container.add_child(_make_score_step_label("+%d 分" % score_result["score"], Color(0.24, 0.18, 0.05), Color(0.80, 0.54, 0.08)))
 	var triggers: Array = score_result.get("joker_triggers", [])
 	if triggers.size() == 1:
@@ -587,7 +605,7 @@ func _render_scored_cards(cards: Array) -> void:
 	scored_cards_container.visible = true
 	for card_data in cards:
 		var label := Label.new()
-		label.text = _compact_card_text(card_data)
+		label.text = CardFormatterScript.compact_text(card_data)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.custom_minimum_size = Vector2(56, 32)
@@ -621,8 +639,9 @@ func _pulse_control(control: Control) -> void:
 
 
 func _start_new_run() -> void:
-	round_number = 1
-	money = 4
+	round_number = RoundRulesScript.STARTING_ROUND
+	money = RoundRulesScript.STARTING_MONEY
+	run_deck_cards = DeckScript.standard_cards()
 	game_phase = GamePhase.ROUND
 	owned_jokers.clear()
 	shop_offers.clear()
@@ -635,7 +654,7 @@ func _start_new_run() -> void:
 	pending_discard_triggers.clear()
 	last_triggered_joker_ids.clear()
 	last_joker_trigger_messages.clear()
-	target_score = _target_for_round(round_number)
+	target_score = RoundRulesScript.target_for_round(round_number)
 	_start_round()
 
 
@@ -645,9 +664,9 @@ func _reset_hand_levels() -> void:
 
 func _start_round() -> void:
 	current_score = 0
-	target_score = _target_for_round(round_number)
-	hands_left = 4
-	discards_left = 3
+	target_score = RoundRulesScript.target_for_round(round_number)
+	hands_left = RoundRulesScript.HANDS_PER_ROUND
+	discards_left = RoundRulesScript.DISCARDS_PER_ROUND
 	game_phase = GamePhase.ROUND
 	discard_bonus_mult = 0
 	pending_discard_triggers.clear()
@@ -657,7 +676,7 @@ func _start_round() -> void:
 	shop_event_message = ""
 	shop_panel.visible = false
 	shop_offers.clear()
-	deck.reset_standard()
+	deck.reset_from_cards(run_deck_cards)
 	deck.shuffle()
 	hand.clear()
 	selected_indices.clear()
@@ -704,9 +723,9 @@ func _refresh_ui() -> void:
 	next_round_button.visible = game_phase == GamePhase.SHOP
 	next_round_button.tooltip_text = "保留金币，进入下一关"
 	refresh_shop_button.visible = game_phase == GamePhase.SHOP
-	refresh_shop_button.text = "刷新商品 $%d" % SHOP_REFRESH_COST
-	refresh_shop_button.disabled = money < SHOP_REFRESH_COST
-	refresh_shop_button.tooltip_text = "花费 $%d 重新生成商品" % SHOP_REFRESH_COST if money >= SHOP_REFRESH_COST else "金币不足，无法刷新"
+	refresh_shop_button.text = "刷新商品 $%d" % ShopServiceScript.REFRESH_COST
+	refresh_shop_button.disabled = money < ShopServiceScript.REFRESH_COST
+	refresh_shop_button.tooltip_text = "花费 $%d 重新生成商品" % ShopServiceScript.REFRESH_COST if money >= ShopServiceScript.REFRESH_COST else "金币不足，无法刷新"
 	new_run_button.visible = game_phase != GamePhase.ROUND
 	play_view.visible = game_phase != GamePhase.SHOP
 	shop_view.visible = game_phase == GamePhase.SHOP
@@ -755,14 +774,14 @@ func _render_hand() -> void:
 		slot.add_theme_constant_override("margin_bottom", CARD_SELECTED_LIFT if selected else 0)
 
 		var card := Button.new()
-		card.text = _card_face_text(card_data)
+		card.text = CardFormatterScript.face_text(card_data)
 		card.toggle_mode = true
 		card.button_pressed = selected
 		card.disabled = game_phase != GamePhase.ROUND
 		card.custom_minimum_size = card_size
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		card.tooltip_text = _card_tooltip_text(card_data)
+		card.tooltip_text = CardFormatterScript.tooltip_text(card_data)
 		card.add_theme_font_size_override("font_size", int(clamp(card_size.x * 0.26, 16.0, 26.0)))
 		card.add_theme_stylebox_override("normal", _card_style(card_data, selected, false))
 		card.add_theme_stylebox_override("hover", _card_style(card_data, selected, true))
@@ -787,7 +806,7 @@ func _render_jokers() -> void:
 	for joker in owned_jokers:
 		var item := Label.new()
 		var triggered := last_triggered_joker_ids.has(joker.id)
-		item.text = "%s%s\n%s · %s\n%s" % ["触发!\n" if triggered else "", joker.title, joker.rarity, _joker_type_label(joker.effect_type), joker.description]
+		item.text = "%s%s\n%s · %s\n%s" % ["触发!\n" if triggered else "", joker.title, joker.rarity, JokerFormatterScript.type_label(joker.effect_type), joker.description]
 		item.custom_minimum_size = Vector2(176, 96)
 		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -800,18 +819,6 @@ func _render_jokers() -> void:
 			_pulse_control(item)
 
 
-func _generate_shop_offers() -> Array:
-	return ShopServiceScript.generate_offers(owned_jokers, hand_levels)
-
-
-func _make_random_upgrade_offer() -> Dictionary:
-	return HandLevelRulesScript.random_upgrade_offer(hand_levels)
-
-
-func _upgrade_price(hand_name: String) -> int:
-	return HandLevelRulesScript.upgrade_price(hand_levels, hand_name)
-
-
 func _render_shop() -> void:
 	_clear_children(shop_panel)
 	shop_panel.visible = game_phase == GamePhase.SHOP
@@ -819,7 +826,7 @@ func _render_shop() -> void:
 		return
 
 	var title := Label.new()
-	title.text = "小丑牌槽位 %d/%d  ·  金币 $%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS, money]
+	title.text = "小丑牌槽位 %d/%d  ·  牌组 %d 张  ·  金币 $%d" % [owned_jokers.size(), JokerManagerScript.MAX_JOKERS, run_deck_cards.size(), money]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
@@ -897,9 +904,9 @@ func _make_summary_stat(title: String, value: String, color: Color) -> PanelCont
 
 
 func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
-	var can_buy: bool = _can_buy_offer(offer)
+	var can_buy: bool = ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels, run_deck_cards)
 	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
-	var border_color: Color = _offer_type_color(offer)
+	var border_color: Color = ShopServiceScript.offer_type_color(offer)
 	var card := _make_panel(Vector2(220, 196), bg_color)
 	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -910,7 +917,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	card.add_child(body)
 
 	var tag := Label.new()
-	tag.text = _offer_type_label(offer)
+	tag.text = ShopServiceScript.offer_type_label(offer)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 14)
 	tag.add_theme_color_override("font_color", Color(0.96, 0.94, 0.86))
@@ -918,14 +925,14 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	body.add_child(tag)
 
 	var title := Label.new()
-	title.text = _offer_title(offer)
+	title.text = ShopServiceScript.offer_title(offer)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 21)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.38))
 	body.add_child(title)
 
 	var description := Label.new()
-	description.text = _offer_description(offer)
+	description.text = ShopServiceScript.offer_description(offer)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.add_theme_color_override("font_color", Color(0.88, 0.92, 0.86))
 	description.custom_minimum_size = Vector2(0, 48)
@@ -933,7 +940,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	body.add_child(description)
 
 	var meta := Label.new()
-	meta.text = _offer_meta_line(offer)
+	meta.text = ShopServiceScript.offer_meta_line(offer, owned_jokers.size(), hand_levels)
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta.add_theme_font_size_override("font_size", 14)
 	meta.add_theme_color_override("font_color", Color(0.72, 0.78, 0.72))
@@ -945,7 +952,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	body.add_child(footer)
 
 	var price := Label.new()
-	price.text = "$%d" % _offer_price(offer)
+	price.text = "$%d" % ShopServiceScript.offer_price(offer)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price.custom_minimum_size = Vector2(48, 36)
@@ -954,11 +961,12 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	price.add_theme_stylebox_override("normal", _label_card_style(Color(0.16, 0.12, 0.04), Color(0.62, 0.42, 0.06)))
 	footer.add_child(price)
 
+	var block_reason := ShopServiceScript.block_reason(offer, money, owned_jokers.size(), hand_levels, run_deck_cards)
 	var buy := Button.new()
-	buy.text = "买入" if can_buy else _shop_block_reason(offer)
+	buy.text = "买入" if can_buy else block_reason
 	buy.disabled = not can_buy
 	buy.custom_minimum_size = Vector2(96, 36)
-	buy.tooltip_text = "购买 %s" % _offer_title(offer) if can_buy else _shop_block_reason(offer)
+	buy.tooltip_text = "购买 %s" % ShopServiceScript.offer_title(offer) if can_buy else block_reason
 	buy.pressed.connect(_on_buy_shop_offer_pressed.bind(index))
 	footer.add_child(buy)
 
@@ -975,46 +983,6 @@ func _make_shop_event_label(text: String, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_stylebox_override("normal", _label_card_style(Color(0.08, 0.13, 0.14), color.darkened(0.35)))
 	return label
-
-
-func _offer_title(offer: Dictionary) -> String:
-	return ShopServiceScript.offer_title(offer)
-
-
-func _offer_description(offer: Dictionary) -> String:
-	return ShopServiceScript.offer_description(offer)
-
-
-func _offer_meta_line(offer: Dictionary) -> String:
-	return ShopServiceScript.offer_meta_line(offer, owned_jokers.size(), hand_levels)
-
-
-func _offer_price(offer: Dictionary) -> int:
-	return ShopServiceScript.offer_price(offer)
-
-
-func _offer_type_label(offer: Dictionary) -> String:
-	return ShopServiceScript.offer_type_label(offer)
-
-
-func _offer_type_color(offer: Dictionary) -> Color:
-	return ShopServiceScript.offer_type_color(offer)
-
-
-func _can_buy_offer(offer: Dictionary) -> bool:
-	return ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels)
-
-
-func _joker_type_label(effect_type: String) -> String:
-	return JokerFormatterScript.type_label(effect_type)
-
-
-func _joker_type_color(effect_type: String) -> Color:
-	return JokerFormatterScript.type_color(effect_type)
-
-
-func _shop_block_reason(offer: Dictionary) -> String:
-	return ShopServiceScript.block_reason(offer, money, owned_jokers.size(), hand_levels)
 
 
 func _on_card_pressed(index: int) -> void:
@@ -1040,7 +1008,7 @@ func _set_selection_status() -> void:
 	_set_status("已选择 %d/%d：%s，预计 %d 分。" % [
 		selected_indices.size(),
 		MAX_PLAYED_CARDS,
-		_hand_label_with_level(result),
+		HandLevelRulesScript.label_with_level(result, hand_levels),
 		result["score"],
 	])
 
@@ -1059,9 +1027,9 @@ func _on_play_pressed() -> void:
 	_remove_selected_cards()
 	_draw_to_hand_size()
 	var message := "%s：筹码 %d x 倍率 %s = +%d，本关累计 %d/%d" % [
-		_hand_label_with_level(score_result),
+		HandLevelRulesScript.label_with_level(score_result, hand_levels),
 		score_result["chips"],
-		_format_number(float(score_result["mult"])),
+		NumberFormatterScript.format_number(float(score_result["mult"])),
 		score_result["score"],
 		current_score,
 		target_score,
@@ -1107,8 +1075,8 @@ func _selected_cards() -> Array:
 
 func _score_context() -> Dictionary:
 	return {
-		"is_first_hand": hands_left == 4,
-		"is_last_hand": hands_left == 1,
+		"is_first_hand": RoundRulesScript.is_first_hand(hands_left),
+		"is_last_hand": RoundRulesScript.is_last_hand(hands_left),
 		"discard_bonus_mult": discard_bonus_mult,
 		"discard_bonus_triggers": pending_discard_triggers,
 		"hand_levels": hand_levels,
@@ -1132,7 +1100,7 @@ func _remove_selected_cards() -> void:
 
 func _end_round(won: bool) -> void:
 	if won:
-		var reward := _round_reward()
+		var reward := RoundRulesScript.reward_for_hands_left(hands_left)
 		money += reward
 		var growth_messages := JokerManagerScript.on_round_won(owned_jokers)
 		last_round_summary = {
@@ -1140,9 +1108,9 @@ func _end_round(won: bool) -> void:
 			"target": target_score,
 			"reward": reward,
 			"top_joker": _top_triggered_joker_label(),
-			"next_target": _target_for_round(min(round_number + 1, max_rounds)),
+			"next_target": RoundRulesScript.target_for_round(min(round_number + 1, max_rounds)),
 		}
-		shop_offers = _generate_shop_offers()
+		shop_offers = ShopServiceScript.generate_offers(owned_jokers, hand_levels, run_deck_cards)
 		if round_number >= max_rounds:
 			game_phase = GamePhase.COMPLETE
 			_set_score_feedback("通关完成", Color(0.52, 1.0, 0.62))
@@ -1176,14 +1144,6 @@ func _advance_to_next_round() -> void:
 	_start_round()
 
 
-func _target_for_round(value: int) -> int:
-	return RoundRulesScript.target_for_round(value)
-
-
-func _round_reward() -> int:
-	return RoundRulesScript.reward_for_hands_left(hands_left)
-
-
 func _top_triggered_joker_label() -> String:
 	var best_title := "无"
 	var best_count := 0
@@ -1199,9 +1159,10 @@ func _on_buy_shop_offer_pressed(index: int) -> void:
 	if index < 0 or index >= shop_offers.size():
 		return
 	var offer: Dictionary = shop_offers[index]
-	if not _can_buy_offer(offer):
-		_set_shop_event("无法购买：%s。" % _shop_block_reason(offer), Color(1.0, 0.32, 0.28))
-		_set_status("无法购买：%s。" % _shop_block_reason(offer))
+	if not ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels, run_deck_cards):
+		var block_reason := ShopServiceScript.block_reason(offer, money, owned_jokers.size(), hand_levels, run_deck_cards)
+		_set_shop_event("无法购买：%s。" % block_reason, Color(1.0, 0.32, 0.28))
+		_set_status("无法购买：%s。" % block_reason)
 		_refresh_ui()
 		return
 
@@ -1209,11 +1170,13 @@ func _on_buy_shop_offer_pressed(index: int) -> void:
 		_buy_joker_offer(index, offer)
 	elif offer.get("kind", "") == "upgrade":
 		_buy_upgrade_offer(index, offer)
+	elif str(offer.get("kind", "")).begins_with("deck_"):
+		_buy_deck_offer(index, offer)
 
 
 func _buy_joker_offer(index: int, offer: Dictionary) -> void:
 	var joker = offer["joker"]
-	money -= _offer_price(offer)
+	money -= ShopServiceScript.offer_price(offer)
 	owned_jokers.append(joker)
 	shop_offers.remove_at(index)
 	_set_score_feedback("购买：%s" % joker.title, Color(0.98, 0.83, 0.38))
@@ -1225,42 +1188,81 @@ func _buy_joker_offer(index: int, offer: Dictionary) -> void:
 func _buy_upgrade_offer(index: int, offer: Dictionary) -> void:
 	var hand_name := str(offer.get("hand_name", ""))
 	var next_level := int(hand_levels.get(hand_name, 1)) + 1
-	money -= _offer_price(offer)
-	hand_levels[hand_name] = min(next_level, MAX_HAND_LEVEL)
+	money -= ShopServiceScript.offer_price(offer)
+	hand_levels[hand_name] = min(next_level, HandLevelRulesScript.MAX_LEVEL)
 	shop_offers.remove_at(index)
-	_set_score_feedback("%s Lv.%d" % [_hand_name_cn(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
-	_set_shop_event("%s 已升至 Lv.%d。" % [_hand_name_cn(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
-	_set_status("已升级 %s 至 Lv.%d。该牌型永久 +%d 筹码、+%d 倍率。" % [_hand_name_cn(hand_name), hand_levels[hand_name], HAND_LEVEL_CHIPS_STEP, HAND_LEVEL_MULT_STEP])
+	_set_score_feedback("%s Lv.%d" % [HandLevelRulesScript.display_name(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
+	_set_shop_event("%s 已升至 Lv.%d。" % [HandLevelRulesScript.display_name(hand_name), hand_levels[hand_name]], Color(0.52, 1.0, 0.62))
+	_set_status("已升级 %s 至 Lv.%d。该牌型永久 +%d 筹码、+%d 倍率。" % [HandLevelRulesScript.display_name(hand_name), hand_levels[hand_name], HandLevelRulesScript.CHIPS_STEP, HandLevelRulesScript.MULT_STEP])
 	_refresh_ui()
+
+
+func _buy_deck_offer(index: int, offer: Dictionary) -> void:
+	money -= ShopServiceScript.offer_price(offer)
+	shop_offers.remove_at(index)
+	var message := ""
+	match str(offer.get("kind", "")):
+		"deck_add":
+			var card = offer.get("card", null)
+			if card != null:
+				run_deck_cards.append(card.copy())
+				message = "已向牌组加入 %s。" % CardFormatterScript.tooltip_text(card)
+		"deck_remove":
+			var removed = _remove_low_card_from_run_deck()
+			if removed != null:
+				message = "已从牌组移除 %s。" % CardFormatterScript.compact_text(removed)
+		"deck_copy":
+			var copied = _copy_random_card_to_run_deck()
+			if copied != null:
+				message = "已复制 %s 加入牌组。" % CardFormatterScript.compact_text(copied)
+	if message == "":
+		message = "牌组已调整。"
+	_set_score_feedback("牌组调整", Color(0.98, 0.83, 0.38))
+	_set_shop_event("%s 当前牌组 %d 张。" % [message, run_deck_cards.size()], Color(0.98, 0.83, 0.38))
+	_set_status(message)
+	_refresh_ui()
+
+
+func _remove_low_card_from_run_deck():
+	if run_deck_cards.is_empty():
+		return null
+	var best_index := 0
+	for index in range(1, run_deck_cards.size()):
+		var current = run_deck_cards[index]
+		var best = run_deck_cards[best_index]
+		if current.score_value() < best.score_value():
+			best_index = index
+		elif current.score_value() == best.score_value() and current.rank < best.rank:
+			best_index = index
+	var removed = run_deck_cards[best_index]
+	run_deck_cards.remove_at(best_index)
+	return removed
+
+
+func _copy_random_card_to_run_deck():
+	if run_deck_cards.is_empty():
+		return null
+	var source = run_deck_cards.pick_random()
+	var copied = source.copy()
+	run_deck_cards.append(copied)
+	return copied
 
 
 func _on_refresh_shop_pressed() -> void:
 	if game_phase != GamePhase.SHOP:
 		return
-	if money < SHOP_REFRESH_COST:
+	if money < ShopServiceScript.REFRESH_COST:
 		_set_shop_event("金币不足，无法刷新商店。", Color(1.0, 0.32, 0.28))
 		_set_status("金币不足，无法刷新商店。")
 		_refresh_ui()
 		return
 
-	money -= SHOP_REFRESH_COST
-	shop_offers = _generate_shop_offers()
+	money -= ShopServiceScript.REFRESH_COST
+	shop_offers = ShopServiceScript.generate_offers(owned_jokers, hand_levels, run_deck_cards)
 	_set_score_feedback("商店刷新", Color(0.98, 0.83, 0.38))
-	_set_shop_event("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST, Color(0.98, 0.83, 0.38))
-	_set_status("商店已刷新，花费 $%d。" % SHOP_REFRESH_COST)
+	_set_shop_event("商店已刷新，花费 $%d。" % ShopServiceScript.REFRESH_COST, Color(0.98, 0.83, 0.38))
+	_set_status("商店已刷新，花费 $%d。" % ShopServiceScript.REFRESH_COST)
 	_refresh_ui()
-
-
-func _format_number(value: float) -> String:
-	return NumberFormatterScript.format_number(value)
-
-
-func _hand_name_cn(hand_name: String) -> String:
-	return HandLevelRulesScript.display_name(hand_name)
-
-
-func _hand_label_with_level(score_result: Dictionary) -> String:
-	return HandLevelRulesScript.label_with_level(score_result, hand_levels)
 
 
 func _update_preview() -> void:
@@ -1274,12 +1276,12 @@ func _update_preview() -> void:
 	var selected := _selected_cards()
 	var result := ScoreManagerScript.calculate_hand_score(selected, owned_jokers, _score_context())
 	chips_value_label.text = str(result["chips"])
-	mult_value_label.text = _format_number(float(result["mult"]))
-	hand_type_label.text = _hand_label_with_level(result)
+	mult_value_label.text = NumberFormatterScript.format_number(float(result["mult"]))
+	hand_type_label.text = HandLevelRulesScript.label_with_level(result, hand_levels)
 	preview_label.text = "本手预览：%s  筹码 %d x 倍率 %s = %d" % [
-		_hand_label_with_level(result),
+		HandLevelRulesScript.label_with_level(result, hand_levels),
 		result["chips"],
-		_format_number(float(result["mult"])),
+		NumberFormatterScript.format_number(float(result["mult"])),
 		result["score"],
 	]
 
@@ -1290,25 +1292,13 @@ func _update_last_score() -> void:
 		return
 
 	last_score_label.text = "上次出牌：%s  基础 %d + 牌面 %d，筹码 %d x 倍率 %s = %d" % [
-		_hand_label_with_level(last_score_result),
+		HandLevelRulesScript.label_with_level(last_score_result, hand_levels),
 		last_score_result["base_chips"],
 		last_score_result["card_chips"],
 		last_score_result["chips"],
-		_format_number(float(last_score_result["mult"])),
+		NumberFormatterScript.format_number(float(last_score_result["mult"])),
 		last_score_result["score"],
 	]
-
-
-func _card_face_text(card_data) -> String:
-	return CardFormatterScript.face_text(card_data)
-
-
-func _compact_card_text(card_data) -> String:
-	return CardFormatterScript.compact_text(card_data)
-
-
-func _card_tooltip_text(card_data) -> String:
-	return CardFormatterScript.tooltip_text(card_data)
 
 
 func _responsive_card_size() -> Vector2:
@@ -1317,14 +1307,6 @@ func _responsive_card_size() -> Vector2:
 	var width: float = floor((available_width - gap_total) / HAND_SIZE)
 	width = clamp(width, 78.0, 104.0)
 	return Vector2(width, width * 1.38)
-
-
-func _suit_symbol(suit: int) -> String:
-	return CardFormatterScript.suit_symbol(suit)
-
-
-func _suit_name_cn(suit: int) -> String:
-	return CardFormatterScript.suit_name_cn(suit)
 
 
 func _card_style(card_data, selected: bool, hover: bool) -> StyleBoxFlat:

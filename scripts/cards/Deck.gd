@@ -7,13 +7,24 @@ var cards: Array = []
 
 
 func reset_standard() -> void:
+	reset_from_cards(standard_cards())
+
+
+func reset_from_cards(source_cards: Array) -> void:
 	cards.clear()
+	for card in source_cards:
+		cards.append(card.copy())
+
+
+static func standard_cards() -> Array:
+	var result: Array = []
 	for suit in range(4):
 		for rank in range(2, 15):
 			var card := CardDataScript.new()
 			card.suit = suit
 			card.rank = rank
-			cards.append(card)
+			result.append(card)
+	return result
 
 
 func shuffle() -> void:

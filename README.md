@@ -9,6 +9,7 @@ Art asset workflow: `docs/art_pipeline_cn.md`.
 Asset source shortlist: `docs/asset_sources_cn.md`.
 Asset credit ledger: `docs/asset_credits.md`.
 Playtest checklist: `docs/playtest_checklist_cn.md`.
+Windows build notes: `docs/build_release_cn.md`.
 
 - 52-card deck with shuffle and draw.
 - 8-card hand.
@@ -80,6 +81,17 @@ Run the Phase 1 rules/service boundary test:
 ```powershell
 & 'E:\dev\game_studio\Godot_v4.6.3-stable_mono_win64\Godot_v4.6.3-stable_mono_win64_console.exe' --path 'E:\dev\game_studio\games\balatro-2' --headless --script 'res://tests/service_rules_test.gd'
 ```
+
+## Windows Build
+
+Build a local playable package with:
+
+```powershell
+New-Item -ItemType Directory -Force builds/windows
+& 'E:\dev\game_studio\Godot_v4.6.3-stable_mono_win64\Godot_v4.6.3-stable_mono_win64_console.exe' --path 'E:\dev\game_studio\games\balatro-2' --headless --export-release 'Windows Desktop' 'builds/windows/balatro2.exe'
+```
+
+The generated `.exe` and `.pck` in `builds/windows/` must stay together.
 
 ## Phase Commits
 

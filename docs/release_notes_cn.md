@@ -30,6 +30,20 @@
 3. 选择手牌后点击 `出牌`，或用 `1` 到 `8` 选牌、`Enter` 出牌。
 4. 过关后进入商店，购买强化或直接进入下一关。
 
+## Windows 试玩包
+
+本机 Windows 导出配置已写入 `export_presets.cfg`，构建说明见 `docs/build_release_cn.md`。
+
+默认构建产物：
+
+```text
+builds/windows/balatro2.exe
+builds/windows/balatro2.pck
+builds/balatro2-windows-playtest.zip
+```
+
+交付试玩时可以直接发送 `builds/balatro2-windows-playtest.zip`，或把 `builds/windows/` 目录整体打包。
+
 ## 验收命令
 
 ```powershell

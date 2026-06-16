@@ -25,6 +25,11 @@ func _run() -> void:
 	_expect(scene.discards_left == RoundRulesScript.DISCARDS_PER_ROUND, "uses configured discards per round")
 	_expect(scene.money == RoundRulesScript.STARTING_MONEY, "uses configured starting money")
 	_expect(scene.play_button.disabled, "play button disabled before selecting")
+	_expect(scene.play_button.icon != null, "play button has an icon")
+	_expect(scene.discard_button.icon != null, "discard button has an icon")
+	_expect(scene.refresh_shop_button.icon != null, "refresh shop button has an icon")
+	_expect(scene.next_round_button.icon != null, "next round button has an icon")
+	_expect(scene.new_run_button.icon != null, "new run button has an icon")
 	_expect(int(scene.hand_levels.get("Pair", 0)) == 1, "hand levels start at 1")
 	_expect(_hand_is_sorted(scene.hand), "initial hand is sorted by rank")
 	_expect(_count_nodes_of_class(scene, "ScrollContainer") == 0, "main HUD avoids scroll containers")
@@ -186,6 +191,7 @@ func _expect_joker_trigger_feedback(scene) -> void:
 	_expect(_node_text_contains(scene.score_steps_container, "红利小丑"), "score steps show triggered joker")
 	_expect(_node_text_contains(scene.joker_trigger_container, "+30"), "joker trigger feed shows trigger message")
 	_expect(_node_text_contains(scene.joker_container, "红利小丑"), "owned joker remains visible after trigger")
+	_expect(_count_nodes_of_class(scene.joker_container, "TextureRect") > 0, "owned joker renders artwork")
 
 
 func _expect_deck_building_offer(scene) -> void:

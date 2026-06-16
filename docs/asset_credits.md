@@ -9,6 +9,8 @@
 | Prototype card back | Project generated | In-repo SVG/PNG | Original project asset | Yes | `assets/ui/card-back-prototype.*` | Placeholder for future facedown cards. |
 | Prototype joker art | Project generated | In-repo SVG/PNG | Original project asset | Yes | `assets/ui/joker-placeholder-prototype.*` | Placeholder for future joker card art. |
 | Prototype shop icons | Project generated | In-repo SVG/PNG | Original project asset | Yes | `assets/ui/shop-*-icon.*` | PNG icons are used by current shop offer cards. |
+| Prototype action button icons | Project generated | In-repo SVG/PNG | Original project asset | Yes | `assets/ui/action-*-icon.*` | PNG icons are used by play, discard, refresh, next-round, and restart buttons. |
+| Prototype joker portrait pack | Codex image generation | `assets/source/joker-prototype-sheet.png` | AI-assisted project asset | Yes | `assets/ui/jokers/joker-*.png` | Six generated prototype portraits mapped across current joker catalog. |
 
 ## Intake Checklist
 

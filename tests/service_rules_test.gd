@@ -25,6 +25,7 @@ func _run() -> void:
 	_expect_formatters()
 	_expect_deck_card_modifiers()
 	_expect_joker_catalog_depth()
+	_expect_joker_art_paths()
 	_expect_shop_service()
 	_expect_score_manager_uses_hand_rules()
 	_expect_game_has_no_forwarding_wrappers()
@@ -111,6 +112,14 @@ func _expect_joker_catalog_depth() -> void:
 	_expect(catalog.size() >= 15, "joker catalog has at least 15 jokers for content expansion")
 	_expect(_find_joker_by_id("growing_interest") != null, "growth joker exists")
 	_expect(_find_joker_by_id("flush_multiplier") != null, "hand multiplier joker exists")
+
+
+func _expect_joker_art_paths() -> void:
+	for joker in JokerDataScript.catalog():
+		_expect(str(joker.art_path) != "", "joker has art path: %s" % joker.id)
+		_expect(ResourceLoader.exists(joker.art_path), "joker art file exists: %s" % joker.id)
+		var art := load(joker.art_path)
+		_expect(art is Texture2D, "joker art loads as texture: %s" % joker.id)
 
 
 func _expect_shop_service() -> void:

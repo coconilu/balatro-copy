@@ -13,6 +13,7 @@ var chips := 0
 var mult := 0
 var mult_factor := 1.0
 var chance := 0.0
+var art_path := ""
 
 
 static func catalog() -> Array:
@@ -209,4 +210,23 @@ static func _from_config(config: Dictionary):
 	joker.mult = config.get("mult", 0)
 	joker.mult_factor = config.get("mult_factor", 1.0)
 	joker.chance = config.get("chance", 0.0)
+	joker.art_path = config.get("art_path", _default_art_path(joker))
 	return joker
+
+
+static func _default_art_path(joker) -> String:
+	match joker.id:
+		"flat_chips", "first_hand", "high_card_master":
+			return "res://assets/ui/jokers/joker-chip-bonus.png"
+		"flat_mult", "even_oddity", "flush_multiplier", "full_house_broker", "quad_anchor":
+			return "res://assets/ui/jokers/joker-multiplier-magic.png"
+		"heart_collector", "spade_collector", "diamond_collector", "club_collector", "lucky_heart":
+			return "res://assets/ui/jokers/joker-heart-collector.png"
+		"discard_addict":
+			return "res://assets/ui/jokers/joker-discard-trickster.png"
+		"pair_engine", "straight_path", "adventurer":
+			return "res://assets/ui/jokers/joker-straight-path.png"
+		"growing_interest":
+			return "res://assets/ui/jokers/joker-growing-interest.png"
+		_:
+			return "res://assets/ui/joker-placeholder-prototype.png"

@@ -125,10 +125,12 @@ AI 生成概念图 -> 选定风格 -> 人工修图/统一尺寸 -> 导入 Godot
 - `shop-copy-card-icon.png`：复制牌图标，已接入商店。
 - `shop-upgrade-icon.png`：牌型升级图标，已接入商店。
 - `shop-joker-icon.png`：小丑商品图标，已接入商店。
+- `action-*-icon.png`：出牌、弃牌、刷新、下一关、重开按钮图标，已接入主界面。
+- `jokers/joker-*.png`：6 张小丑原型插画，已映射到当前小丑数据并接入小丑栏/商店。
 
 同名 `.svg` 文件保留为可编辑源文件。
 
-这些资源不依赖外部素材，授权记录见 `assets/licenses/GENERATED_ASSETS.md` 和 `docs/asset_credits.md`。
+小丑原型插画的源图集保存在 `assets/source/joker-prototype-sheet.png`。这些资源不依赖外部下载素材，授权记录见 `assets/licenses/GENERATED_ASSETS.md` 和 `docs/asset_credits.md`。
 
 ## 6. 版权检查清单
 

@@ -12,6 +12,12 @@ Current placeholders:
 - `shop-copy-card-icon.png`: runtime copy card icon.
 - `shop-upgrade-icon.png`: runtime hand upgrade icon.
 - `shop-joker-icon.png`: runtime joker offer icon.
+- `action-play-icon.png`: runtime play button icon.
+- `action-discard-icon.png`: runtime discard button icon.
+- `action-refresh-icon.png`: runtime shop refresh button icon.
+- `action-next-round-icon.png`: runtime next round button icon.
+- `action-restart-icon.png`: runtime restart button icon.
+- `jokers/joker-*.png`: runtime prototype joker portraits.
 - Matching `.svg` files are editable source versions for the current placeholder pack.
 
 These assets are original project-generated SVG source files plus PNG runtime placeholders, and can be replaced later without changing the project structure.

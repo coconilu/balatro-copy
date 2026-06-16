@@ -16,6 +16,11 @@ const SHOP_REMOVE_CARD_ICON := preload("res://assets/ui/shop-remove-card-icon.pn
 const SHOP_COPY_CARD_ICON := preload("res://assets/ui/shop-copy-card-icon.png")
 const SHOP_UPGRADE_ICON := preload("res://assets/ui/shop-upgrade-icon.png")
 const SHOP_JOKER_ICON := preload("res://assets/ui/shop-joker-icon.png")
+const ACTION_PLAY_ICON := preload("res://assets/ui/action-play-icon.png")
+const ACTION_DISCARD_ICON := preload("res://assets/ui/action-discard-icon.png")
+const ACTION_REFRESH_ICON := preload("res://assets/ui/action-refresh-icon.png")
+const ACTION_NEXT_ROUND_ICON := preload("res://assets/ui/action-next-round-icon.png")
+const ACTION_RESTART_ICON := preload("res://assets/ui/action-restart-icon.png")
 
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
@@ -397,28 +402,39 @@ func _build_end_state_panel() -> void:
 func _create_action_buttons() -> void:
 	play_button = Button.new()
 	play_button.text = "出牌"
+	_apply_button_icon(play_button, ACTION_PLAY_ICON)
 	play_button.pressed.connect(_on_play_pressed)
 	action_container.add_child(play_button)
 
 	discard_button = Button.new()
 	discard_button.text = "弃牌"
+	_apply_button_icon(discard_button, ACTION_DISCARD_ICON)
 	discard_button.pressed.connect(_on_discard_pressed)
 	action_container.add_child(discard_button)
 
 	refresh_shop_button = Button.new()
 	refresh_shop_button.text = "刷新商品 $%d" % ShopServiceScript.REFRESH_COST
+	_apply_button_icon(refresh_shop_button, ACTION_REFRESH_ICON)
 	refresh_shop_button.pressed.connect(_on_refresh_shop_pressed)
 	shop_view.add_child(refresh_shop_button)
 
 	next_round_button = Button.new()
 	next_round_button.text = "跳过商店 / 下一关"
+	_apply_button_icon(next_round_button, ACTION_NEXT_ROUND_ICON)
 	next_round_button.pressed.connect(_advance_to_next_round)
 	shop_view.add_child(next_round_button)
 
 	new_run_button = Button.new()
 	new_run_button.text = "重新开始"
+	_apply_button_icon(new_run_button, ACTION_RESTART_ICON)
 	new_run_button.pressed.connect(_start_new_run)
 	action_container.add_child(new_run_button)
+
+
+func _apply_button_icon(button: Button, icon: Texture2D) -> void:
+	button.icon = icon
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.expand_icon = false
 
 
 func _make_stat_label(text: String) -> Label:
@@ -818,16 +834,8 @@ func _render_jokers() -> void:
 		return
 
 	for joker in owned_jokers:
-		var item := Label.new()
 		var triggered := last_triggered_joker_ids.has(joker.id)
-		item.text = "%s%s\n%s · %s\n%s" % ["触发!\n" if triggered else "", joker.title, joker.rarity, JokerFormatterScript.type_label(joker.effect_type), joker.description]
-		item.custom_minimum_size = Vector2(176, 96)
-		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item.tooltip_text = joker.description
-		item.add_theme_color_override("font_color", Color(1.0, 0.93, 0.58) if triggered else Color(0.95, 0.90, 0.76))
-		item.add_theme_stylebox_override("normal", _label_card_style(Color(0.30, 0.18, 0.08) if triggered else Color(0.19, 0.13, 0.28), Color(0.98, 0.72, 0.18) if triggered else Color(0.54, 0.40, 0.74)))
+		var item := _make_owned_joker_card(joker, triggered)
 		joker_container.add_child(item)
 		if triggered:
 			_pulse_control(item)
@@ -917,6 +925,48 @@ func _make_summary_stat(title: String, value: String, color: Color) -> PanelCont
 	return panel
 
 
+func _make_owned_joker_card(joker, triggered: bool) -> PanelContainer:
+	var bg_color := Color(0.30, 0.18, 0.08) if triggered else Color(0.19, 0.13, 0.28)
+	var border_color := Color(0.98, 0.72, 0.18) if triggered else Color(0.54, 0.40, 0.74)
+	var card := _make_panel(Vector2(184, 116), bg_color)
+	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
+	card.tooltip_text = joker.description
+
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	card.add_child(body)
+
+	body.add_child(_make_joker_art_rect(joker, Vector2(50, 76)))
+
+	var text_box := VBoxContainer.new()
+	text_box.add_theme_constant_override("separation", 2)
+	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(text_box)
+
+	var title := Label.new()
+	title.text = "%s%s" % ["触发! " if triggered else "", joker.title]
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.58) if triggered else Color(0.95, 0.90, 0.76))
+	text_box.add_child(title)
+
+	var meta := Label.new()
+	meta.text = "%s · %s" % [joker.rarity, JokerFormatterScript.type_label(joker.effect_type)]
+	meta.add_theme_font_size_override("font_size", 12)
+	meta.add_theme_color_override("font_color", Color(0.78, 0.72, 0.90))
+	text_box.add_child(meta)
+
+	var description := Label.new()
+	description.text = joker.description
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_font_size_override("font_size", 12)
+	description.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
+	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	text_box.add_child(description)
+
+	return card
+
+
 func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	var can_buy: bool = ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels, run_deck_cards)
 	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
@@ -992,7 +1042,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 
 func _make_shop_offer_icon(offer: Dictionary) -> TextureRect:
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(48, 48)
+	icon.custom_minimum_size = Vector2(54, 54)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture = _shop_offer_icon_texture(offer)
@@ -1002,7 +1052,7 @@ func _make_shop_offer_icon(offer: Dictionary) -> TextureRect:
 func _shop_offer_icon_texture(offer: Dictionary) -> Texture2D:
 	match str(offer.get("kind", "")):
 		"joker":
-			return SHOP_JOKER_ICON
+			return _joker_art_texture(offer.get("joker", null))
 		"upgrade":
 			return SHOP_UPGRADE_ICON
 		"deck_add":
@@ -1013,6 +1063,23 @@ func _shop_offer_icon_texture(offer: Dictionary) -> Texture2D:
 			return SHOP_COPY_CARD_ICON
 		_:
 			return SHOP_JOKER_ICON
+
+
+func _make_joker_art_rect(joker, size: Vector2) -> TextureRect:
+	var art := TextureRect.new()
+	art.custom_minimum_size = size
+	art.texture = _joker_art_texture(joker)
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	return art
+
+
+func _joker_art_texture(joker) -> Texture2D:
+	if joker != null and str(joker.art_path) != "":
+		var texture := load(str(joker.art_path))
+		if texture is Texture2D:
+			return texture
+	return SHOP_JOKER_ICON
 
 
 func _make_shop_event_label(text: String, color: Color) -> Label:

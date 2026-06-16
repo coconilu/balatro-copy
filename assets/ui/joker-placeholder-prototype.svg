@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="276" viewBox="0 0 188 276">
+  <rect x="5" y="5" width="178" height="266" rx="16" fill="#231633" stroke="#c69af2" stroke-width="6"/>
+  <rect x="18" y="18" width="152" height="240" rx="12" fill="#2e1d45" stroke="#6f4a9a" stroke-width="3"/>
+  <path d="M46 92c8-34 24-48 48-48s40 14 48 48l-20-10-12 22-16-26-16 26-12-22-20 10z" fill="#f0c15a" stroke="#7a5421" stroke-width="4"/>
+  <circle cx="72" cy="136" r="9" fill="#f7efe0"/>
+  <circle cx="116" cy="136" r="9" fill="#f7efe0"/>
+  <circle cx="72" cy="136" r="4" fill="#17141d"/>
+  <circle cx="116" cy="136" r="4" fill="#17141d"/>
+  <path d="M62 172c18 18 46 18 64 0" fill="none" stroke="#f7efe0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M44 214h100" stroke="#f0c15a" stroke-width="8" stroke-linecap="round"/>
+  <text x="94" y="242" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#f7efe0">JOKER</text>
+</svg>

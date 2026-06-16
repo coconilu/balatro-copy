@@ -10,6 +10,13 @@ const JokerManagerScript := preload("res://scripts/jokers/JokerManager.gd")
 const JokerFormatterScript := preload("res://scripts/jokers/JokerFormatter.gd")
 const ShopServiceScript := preload("res://scripts/shop/ShopService.gd")
 
+const TABLE_FELT_TEXTURE := preload("res://assets/ui/table-felt-prototype.png")
+const SHOP_ADD_CARD_ICON := preload("res://assets/ui/shop-add-card-icon.png")
+const SHOP_REMOVE_CARD_ICON := preload("res://assets/ui/shop-remove-card-icon.png")
+const SHOP_COPY_CARD_ICON := preload("res://assets/ui/shop-copy-card-icon.png")
+const SHOP_UPGRADE_ICON := preload("res://assets/ui/shop-upgrade-icon.png")
+const SHOP_JOKER_ICON := preload("res://assets/ui/shop-joker-icon.png")
+
 const HAND_SIZE := 8
 const MAX_PLAYED_CARDS := 5
 const CARD_SELECTED_LIFT := 18
@@ -117,9 +124,16 @@ func _handle_key_action(keycode: int) -> void:
 
 
 func _build_ui() -> void:
+	var table_texture := TextureRect.new()
+	table_texture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	table_texture.texture = TABLE_FELT_TEXTURE
+	table_texture.stretch_mode = TextureRect.STRETCH_SCALE
+	table_texture.modulate = Color(1, 1, 1, 0.95)
+	add_child(table_texture)
+
 	var background := ColorRect.new()
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.color = Color(0.08, 0.12, 0.1)
+	background.color = Color(0.04, 0.07, 0.06, 0.62)
 	add_child(background)
 
 	var margin := MarginContainer.new()
@@ -907,14 +921,17 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	var can_buy: bool = ShopServiceScript.can_buy_offer(offer, money, owned_jokers.size(), hand_levels, run_deck_cards)
 	var bg_color: Color = Color(0.09, 0.12, 0.17) if can_buy else Color(0.08, 0.09, 0.10)
 	var border_color: Color = ShopServiceScript.offer_type_color(offer)
-	var card := _make_panel(Vector2(220, 196), bg_color)
+	var card := _make_panel(Vector2(220, 238), bg_color)
 	card.add_theme_stylebox_override("panel", _flat_style(bg_color, border_color, 8))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
+	body.add_theme_constant_override("separation", 6)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(body)
+
+	var icon := _make_shop_offer_icon(offer)
+	body.add_child(icon)
 
 	var tag := Label.new()
 	tag.text = ShopServiceScript.offer_type_label(offer)
@@ -935,7 +952,7 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	description.text = ShopServiceScript.offer_description(offer)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.add_theme_color_override("font_color", Color(0.88, 0.92, 0.86))
-	description.custom_minimum_size = Vector2(0, 48)
+	description.custom_minimum_size = Vector2(0, 44)
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(description)
 
@@ -971,6 +988,31 @@ func _make_shop_offer_card(index: int, offer: Dictionary) -> PanelContainer:
 	footer.add_child(buy)
 
 	return card
+
+
+func _make_shop_offer_icon(offer: Dictionary) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(48, 48)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = _shop_offer_icon_texture(offer)
+	return icon
+
+
+func _shop_offer_icon_texture(offer: Dictionary) -> Texture2D:
+	match str(offer.get("kind", "")):
+		"joker":
+			return SHOP_JOKER_ICON
+		"upgrade":
+			return SHOP_UPGRADE_ICON
+		"deck_add":
+			return SHOP_ADD_CARD_ICON
+		"deck_remove":
+			return SHOP_REMOVE_CARD_ICON
+		"deck_copy":
+			return SHOP_COPY_CARD_ICON
+		_:
+			return SHOP_JOKER_ICON
 
 
 func _make_shop_event_label(text: String, color: Color) -> Label:

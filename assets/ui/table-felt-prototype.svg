@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#101f1a"/>
+  <g opacity="0.18" stroke="#2f5a48" stroke-width="2">
+    <path d="M0 64h1024M0 192h1024M0 320h1024M0 448h1024M0 576h1024M0 704h1024M0 832h1024M0 960h1024"/>
+    <path d="M64 0v1024M192 0v1024M320 0v1024M448 0v1024M576 0v1024M704 0v1024M832 0v1024M960 0v1024"/>
+  </g>
+  <g opacity="0.14" fill="#f0c15a">
+    <circle cx="128" cy="144" r="3"/>
+    <circle cx="356" cy="252" r="2"/>
+    <circle cx="652" cy="184" r="3"/>
+    <circle cx="872" cy="340" r="2"/>
+    <circle cx="224" cy="620" r="2"/>
+    <circle cx="520" cy="732" r="3"/>
+    <circle cx="792" cy="884" r="2"/>
+    <circle cx="956" cy="712" r="3"/>
+  </g>
+  <g opacity="0.20" stroke="#18352d" stroke-width="12" fill="none">
+    <ellipse cx="512" cy="512" rx="388" ry="244"/>
+    <ellipse cx="512" cy="512" rx="270" ry="160"/>
+  </g>
+</svg>

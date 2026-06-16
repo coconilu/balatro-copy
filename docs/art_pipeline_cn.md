@@ -113,6 +113,23 @@ AI 生成概念图 -> 选定风格 -> 人工修图/统一尺寸 -> 导入 Godot
 小丑牌：紫色系边框，区别于普通牌
 ```
 
+## 5.1 当前占位资产
+
+当前仓库已经加入一套项目原创 SVG 源文件和 PNG 运行时占位资产，路径在 `assets/ui/`：
+
+- `table-felt-prototype.png`：桌面背景纹理，已接入主界面。
+- `card-back-prototype.png`：卡牌背面占位。
+- `joker-placeholder-prototype.png`：小丑牌插画占位。
+- `shop-add-card-icon.png`：补充包图标，已接入商店。
+- `shop-remove-card-icon.png`：删牌服务图标，已接入商店。
+- `shop-copy-card-icon.png`：复制牌图标，已接入商店。
+- `shop-upgrade-icon.png`：牌型升级图标，已接入商店。
+- `shop-joker-icon.png`：小丑商品图标，已接入商店。
+
+同名 `.svg` 文件保留为可编辑源文件。
+
+这些资源不依赖外部素材，授权记录见 `assets/licenses/GENERATED_ASSETS.md` 和 `docs/asset_credits.md`。
+
 ## 6. 版权检查清单
 
 每次导入外部素材前，问自己：
